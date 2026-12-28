@@ -31,7 +31,7 @@ Many users in mainland China carry **HK/Global Xiaomi (HyperOS Global), Google P
 | **OpenAI Live / Realtime** | Realtime WebSocket + Responses Tools | Proxy / Relay | `gpt-live-1.2` / `gpt-live-1.1` / `gpt-realtime-2.1` | OpenAI API Key (custom Base URL supported) |
 | **Google Gemini Live** | Native Audio WebSocket | Proxy / Relay | `gemini-2.5-flash-native-audio-preview-12-2025` | Gemini API Key (custom Base URL supported) |
 
-> 💡 **Unified Direct Routing for Quick Chips & Summaries**: When using Qwen, Xiaomi MiMo, or DeepSeek, in-call quick guidance chips and post-call summaries automatically route through the same direct mainland endpoint—no second overseas key needed.
+> 💡 **Quick chips and summaries**: in-call quick guidance chips and post-call summaries use the selected voice engine's provider, key and endpoint; no second key is needed.
 
 ---
 

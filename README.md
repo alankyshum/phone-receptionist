@@ -9,11 +9,15 @@ call handling and audio design goes to the upstream authors.
 
 - The whole interface and every model prompt are in English. The app is named **Phone Receptionist** and installs
   as `local.jiexian.phone.en`, next to the upstream app rather than over it.
-- The call language is decided from the caller's number. Hong Kong numbers (`+852`, `852`, `00852`, `011852`, or
-  eight digits on a Hong Kong SIM) get spoken Cantonese in Traditional Chinese. All other and hidden numbers get
-  English, whatever the caller speaks. No Mandarin.
+- The call language is decided in code from the caller's country code, never by the model. **Default language**
+  (English) applies unless a code under **Language by country code** matches; the list starts with `+852` →
+  Cantonese, the longest matching code wins, and hidden numbers get the default. Numbers written without a country
+  code follow the receiving SIM (eight digits on a Hong Kong SIM count as `+852`). English calls stay English;
+  Cantonese calls are spoken Cantonese in Traditional Chinese, with English if the caller speaks it. No Mandarin.
 - Separate English and Cantonese greetings, with an optional `{name}`. The assistant says it is an AI if asked and
   never claims to be you.
+- The after-call summary uses the engine you already chose, with its key and custom endpoint.
+- **System**, **Light** and **Dark** themes, including the call overlay.
 - "Is this *your name*?" is treated as a normal opening, not a sales or debt-collection signal.
 - Default rules suit the US and Hong Kong. The call limit is a setting (3, 5 or 10 minutes; default 10).
 - The private in-app updater is removed. Updates are installed by hand from this fork's releases.
@@ -39,8 +43,12 @@ Needs Android 14 or later.
 4. Tap **⚡ Set up battery allowlist and overlay**.
 5. Tap **Settings and voices** (or **Enter engine key**). Under **Live voice engine** choose **OpenAI** or **Gemini Live**,
    paste the **API Key**, then tap **Save and test connection**. **▶ Preview this voice** plays a sample.
-6. Under **Answering and greeting** set your name (optional), the greetings, ring time and maximum call length,
-   then tap **Save all settings**.
+6. Under **Call language** set the default language and any country codes. Under **Answering and greeting** set your
+   name (optional), the greetings, ring time and maximum call length, then tap **Save all settings**.
+   - **Smart summary after calls** (optional): **Summary model ID** left blank uses `gpt-6-luna` (OpenAI),
+     `gemini-3.5-flash-lite` (Gemini), `qwen-flash` (Model Studio) or `mimo-v2.6-flash` (MiMo), remembered per
+     engine. Doubao's voice key cannot call a text model. **Save and test summary** checks it.
+   - **Appearance → Theme**: **System**, **Light** or **Dark**, applied at once.
 7. Back on the main screen tap **Line self-test**. It should report that `TYPE_TELEPHONY` is ready.
 8. Tap **Test playback**, then call the phone from a number that is not in your contacts within two minutes. After
    the tone, say a sentence and pause; you should hear it played back.

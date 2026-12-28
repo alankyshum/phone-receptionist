@@ -1,5 +1,15 @@
 # 更新日志 / Changelog
 
+## v2.0.3-en.2 — Language by country code, summaries on every engine, themes (fork)
+
+- Call language: a default language plus an editable "country code → language" list (starts with `+852` → Cantonese).
+- After-call summary: uses the selected engine's provider, key and endpoint, with one **Summary model ID** per engine.
+  It now works with Gemini, and a failure is written on the call record. The separate DeepSeek key is removed from
+  the app and deleted from the phone.
+- Theme setting: System, Light or Dark, for the screens, dialogs, system bars and call overlay.
+
+---
+
 ## v2.0.3 — 私有源 HTTPS 安全热更新通道（公私隔离构建） / Authenticated HTTPS Self-Hosted OTA Updater (2026-12-23)
 
 ### 🇨🇳 中文说明
