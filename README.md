@@ -37,8 +37,8 @@ Needs Android 14 or later.
    **Allow phone audio**, **Allow contacts access**, **Allow caller SIM region detection**,
    **Turn on call overlay**.
 4. Tap **⚡ Set up battery allowlist and overlay**.
-5. Tap **Settings and voices** (or **Enter engine key**). Under **Live voice engine** choose OpenAI or Google
-   Gemini, paste the **API Key**, then tap **Save and test connection**. **▶ Preview this voice** plays a sample.
+5. Tap **Settings and voices** (or **Enter engine key**). Under **Live voice engine** choose **OpenAI** or **Gemini Live**,
+   paste the **API Key**, then tap **Save and test connection**. **▶ Preview this voice** plays a sample.
 6. Under **Answering and greeting** set your name (optional), the greetings, ring time and maximum call length,
    then tap **Save all settings**.
 7. Back on the main screen tap **Line self-test**. It should report that `TYPE_TELEPHONY` is ready.
