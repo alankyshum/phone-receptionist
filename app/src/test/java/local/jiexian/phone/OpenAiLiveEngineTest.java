@@ -46,17 +46,17 @@ public class OpenAiLiveEngineTest {
         assertTrue(engine.promptSilence(1));
         var request=sent.get(0);
         assertEquals("session.instructions.append",request.getString("type"));
-        assertTrue(request.getString("content").contains("喂，您好，您还在吗？"));
+        assertTrue(request.getString("content").contains("Hello, are you still there?"));
         assertEquals("silence-1",request.getString("event_id"));
         engine.handle(obj("type","error","error",obj("client_event_id","silence-1","code","rejected")));
         assertFalse(engine.closed);assertEquals("",failure);assertEquals("",commandFailure);
         assertTrue(engine.promptSilence(2));
-        assertTrue(sent.get(1).getString("content").contains("喂？听得到吗？没人说话我先挂了哈。"));
+        assertTrue(sent.get(1).getString("content").contains("Hello? I can't hear anyone, so I'll hang up for now."));
         engine.handle(obj("type","session.instructions.appended","client_event_id","silence-2","end_ms",20));
         assertFalse(engine.awaitingGuideAck());assertEquals("",captions);
         var delegate=engine.start("").getJSONObject("session").getJSONObject("delegation").getJSONObject("responses");
-        assertFalse(delegate.getString("instructions").contains("只执行已确认的操作"));
-        assertTrue(delegate.getString("instructions").contains("直接调用 finish_call"));
+        assertFalse(delegate.getString("instructions").contains("Only carry out confirmed actions"));
+        assertTrue(delegate.getString("instructions").contains("call finish_call directly"));
     }
     @Test public void rejectedAndUnacknowledgedChecksNeverProduceNoAnswerHangup()throws Exception{
         engine.handle(obj("type","session.started"));
@@ -70,7 +70,7 @@ public class OpenAiLiveEngineTest {
         assertFalse(monitor.shouldHangUp(now+7000,false,ask)); // third request times out
         engine.handle(obj("type","session.instructions.appended","client_event_id","silence-3"));
         assertFalse(monitor.shouldHangUp(now+60000,false,ask));assertEquals(3,sent.size());
-        for(JSONObject request:sent)assertEquals(SocketVoiceEngine.silencePrompt(1),request.getString("content"));
+        for(JSONObject request:sent)assertEquals(SocketVoiceEngine.silencePrompt(1,CallLanguage.ENGLISH),request.getString("content"));
         assertFalse(engine.closed);
     }
     @Test public void routeAndConfigurePrimarySocket()throws Exception{
@@ -100,9 +100,9 @@ public class OpenAiLiveEngineTest {
         engine.handle(obj("type","session.input_transcript.delta","delta","到了"));
         engine.handle(obj("type","session.output_transcript.delta","delta","放门口就好"));
         assertTrue(engine.guide("问放哪里"));
-        assertFalse(captions.contains("机主指导"));
+        assertFalse(captions.contains("You"));
         engine.handle(obj("type","session.instructions.appended","client_event_id","guide-1","end_ms",200));
-        assertEquals("来电　您的快递到了\n代接　放门口就好\n机主指导　问放哪里",captions);
+        assertEquals("Caller　您的快递到了\nAssistant　放门口就好\nYou　问放哪里",captions);
         assertTrue(sent.get(2).isNull("delegation_id"));
     }
     @Test public void replayAfterGreetingPreservesPlaybackUntilNewLiveSpeech()throws Exception{
@@ -144,7 +144,7 @@ public class OpenAiLiveEngineTest {
     }
     private void tool(String delegation,String name,String call)throws Exception{
         var item=obj("type","function_call","status","completed","call_id",call,"name",name,
-                "arguments",obj("category","配送","note","放门口").toString());
+                "arguments",obj("category","delivery","note","放门口").toString());
         engine.handle(obj("type","response.event","delegation_id",delegation,"event",obj("type","response.output_item.done","item",item)));
         engine.handle(obj("type","response.event","delegation_id",delegation,"event",obj("type","response.completed")));
     }
@@ -154,7 +154,7 @@ public class OpenAiLiveEngineTest {
         engine.handle(obj("type","session.instructions.appended","client_event_id","guide-1","end_ms",100));
         delegation("late",98);tool("late","finish_call","late-call");
         delegation("new",105);tool("new","finish_call","current");tool("new","finish_call","current");
-        assertEquals(List.of("配送/false","配送/true"),actions);
+        assertEquals(List.of("delivery/false","delivery/true"),actions);
         assertEquals("response.create",sent.get(sent.size()-1).getString("type"));
     }
     @Test public void previewWaitsForRealSpeechTailAndCleanClose()throws Exception{
@@ -187,7 +187,7 @@ public class OpenAiLiveEngineTest {
         engine.handle(obj("type","session.instructions.appended","client_event_id","guide-1","end_ms",200));
         tool("known","finish_call","stale");assertTrue(actions.isEmpty());assertFalse(engine.ending);
         assertNull(outcome.pending);assertEquals("",outcome.guideDraft);
-        assertFalse(engine.awaitingGuideAck());assertEquals("机主指导　再问一句",captions);
+        assertFalse(engine.awaitingGuideAck());assertEquals("You　再问一句",captions);
     }
     @Test public void completedBatchesWaitForLatestAckAndCompareOriginalOffsets()throws Exception{
         engine.guide("先核实");engine.guide("再确认");
@@ -197,14 +197,14 @@ public class OpenAiLiveEngineTest {
         engine.handle(obj("type","session.instructions.appended","client_event_id","guide-1","end_ms",250));
         assertTrue(actions.isEmpty());
         engine.handle(obj("type","session.instructions.appended","client_event_id","guide-2","end_ms",300));
-        assertEquals(List.of("配送/false","配送/true"),actions);
+        assertEquals(List.of("delivery/false","delivery/true"),actions);
     }
     @Test public void incompleteSingleDelegationDropsOnlyItsOwnPendingWork()throws Exception{
         engine.guide("问几点");delegation("unfinished",310);tool("unfinished","finish_call","a");
         delegation("healthy",311);tool("healthy","record_intent","b");
         engine.handle(obj("type","response.event","delegation_id","unfinished","event",obj("type","response.incomplete")));
         engine.handle(obj("type","session.instructions.appended","client_event_id","guide-1","end_ms",300));
-        assertFalse(engine.closed);assertEquals("",failure);assertEquals(List.of("配送/false"),actions);
+        assertFalse(engine.closed);assertEquals("",failure);assertEquals(List.of("delivery/false"),actions);
     }
     @Test public void longGuideStaysLocalAndRejectedAppendLeavesAudioUsable()throws Exception{
         engine.handle(obj("type","session.started"));engine.greet();
@@ -216,10 +216,10 @@ public class OpenAiLiveEngineTest {
         tool("valid","record_intent","call");assertTrue(actions.isEmpty());
         engine.handle(obj("type","error","error",obj("client_event_id","guide-1","code","content_too_long")));
         tool("valid","record_intent","call");
-        assertTrue(commandFailure.contains("未送达"));assertFalse(engine.closed);
+        assertTrue(commandFailure.contains("not delivered"));assertFalse(engine.closed);
         assertEquals(draft,outcome.guideDraft);assertEquals("",captions);
         assertEquals("original-finish",outcome.pending);assertFalse(engine.awaitingGuideAck());
-        assertEquals(List.of("配送/false"),actions);
+        assertEquals(List.of("delivery/false"),actions);
         engine.handle(obj("type","session.output_audio.delta","delta","AQI="));assertEquals(2,played);
     }
     private byte[] speechWithSilence(int speechSamples,int silenceSamples){
@@ -246,7 +246,7 @@ public class OpenAiLiveEngineTest {
         session.handle(obj("type","session.closed","reason","close_requested"));
         assertEquals(complete?1:0,done-previousDone);
         if(complete)assertEquals(pcm.length,played-previousPlayed);
-        else assertEquals("试听未完整播完",failure);
+        else assertEquals("Preview did not finish",failure);
     }
     @Test public void seventyMillisecondsOfSpeechInOneLongPacketCannotCompletePreview()throws Exception{
         byte[] pcm=speechWithSilence(1680,33600);
@@ -270,7 +270,7 @@ public class OpenAiLiveEngineTest {
         assertTrue(engine.awaitingGuideAck());assertEquals("我改主意了",outcome.guideDraft);
         engine.handle(obj("type","error","error",obj("client_event_id","guide-1","code","rejected")));
         assertFalse(engine.awaitingGuideAck());assertTrue(actions.isEmpty());
-        assertEquals("机主指导　再问时间",captions);
+        assertEquals("You　再问时间",captions);
     }
     @Test public void longAudioWithOnlyTailOrScrambledWordsDoesNotPassCoverage()throws Exception{
         preview=true;engine.handle(obj("type","session.started"));engine.speak("试听");
@@ -280,7 +280,7 @@ public class OpenAiLiveEngineTest {
                 new StringBuilder(words.substring(0,words.length()-14)).reverse()+words.substring(words.length()-14)));
         engine.closePreview();
         engine.handle(obj("type","session.closed","reason","close_requested"));
-        assertEquals(0,done);assertTrue(failure.contains("未完整"));
+        assertEquals(0,done);assertTrue(failure.contains("did not finish"));
     }
     @Test public void partialTranscriptAndLongSilenceDoNotCompletePreview()throws Exception{
         preview=true;engine.handle(obj("type","session.started"));engine.speak("试听");
@@ -290,7 +290,7 @@ public class OpenAiLiveEngineTest {
         engine.handle(obj("type","session.output_audio.delta","delta",Base64.getEncoder().encodeToString(new byte[96000])));
         engine.closePreview();assertFalse(sent.stream().anyMatch(e->"session.close".equals(e.optString("type"))));
         engine.handle(obj("type","session.closed","reason","close_requested"));
-        assertEquals(0,done);assertTrue(failure.contains("未完整"));
+        assertEquals(0,done);assertTrue(failure.contains("did not finish"));
     }
     @Test public void elapsedOnlyCallerDeltasSplitAfterSilence()throws Exception{
         engine.handle(obj("type","session.input_transcript.delta","elapsed_ms",400,"delta","明天"));
@@ -298,7 +298,7 @@ public class OpenAiLiveEngineTest {
         assertEquals("明天四点",lastCaller);
         engine.handle(obj("type","session.input_transcript.delta","elapsed_ms",2801,"delta","不用回电"));
         assertEquals("不用回电",lastCaller);
-        assertEquals("来电　明天四点\n来电　不用回电",captions);
+        assertEquals("Caller　明天四点\nCaller　不用回电",captions);
     }
     @Test public void overlappingSpeakersKeepWholeCallerUtterance()throws Exception{
         engine.handle(obj("type","session.input_transcript.delta","start_ms",0,"end_ms",900,"delta","tomorrow at "));
@@ -358,7 +358,7 @@ public class OpenAiLiveEngineTest {
         assertEquals("tanyang",Config.compatibleVoice(Config.OPENAI,"gpt-live-1.2","tanyang"));
         assertEquals("marin",Config.compatibleVoice(Config.OPENAI,"gpt-live-1.1","bailin"));
         assertEquals("marin",Config.compatibleVoice(Config.OPENAI,"gpt-realtime-2.1","stone"));
-        assertEquals("bailin",Config.defaultVoiceFor(Config.OPENAI,"gpt-live-1.2"));
+        assertEquals("marin",Config.defaultVoiceFor(Config.OPENAI,"gpt-live-1.2"));
         assertEquals("marin",Config.defaultVoiceFor(Config.OPENAI,"gpt-live-1.1"));
 
         // 1.1 session.start must NOT leak 1.2-only fields, must coerce 1.2-only voices to marin, and must keep custom relay suffix case
@@ -421,7 +421,7 @@ public class OpenAiLiveEngineTest {
         live12Full.handle(obj("type","session.delegation.created","offset_ms",50,"delegation",obj("id","del-old","target","responses")));
         assertTrue(live12Full.guide("别挂，问清取件码"));
         var oldFinish=obj("type","function_call","status","completed","call_id","old-fin","name","finish_call",
-                "arguments",obj("category","配送","note","旧挂断").toString());
+                "arguments",obj("category","delivery","note","旧挂断").toString());
         live12Full.handle(obj("type","response.event","delegation_id","del-old","event",obj("type","response.output_item.done","item",oldFinish)));
         live12Full.handle(obj("type","response.event","delegation_id","del-old","event",obj("type","response.completed")));
         assertTrue(liveTools.isEmpty());

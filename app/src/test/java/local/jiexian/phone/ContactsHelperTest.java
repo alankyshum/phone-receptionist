@@ -129,12 +129,12 @@ public class ContactsHelperTest {
     @Test public void restrictedPresentationOrMissingNumberIsExplainedToEngine(){
         for(int hidden:List.of(2,3,4)){
             var id=new ContactsHelper.Identity("123",hidden);
-            assertTrue(id.hidden());assertEquals("陌生来电（对方未显示号码）",id.callerContext(ContactsHelper.Match.STRANGER));
+            assertTrue(id.hidden());assertEquals("unknown caller (number hidden)",id.callerContext(ContactsHelper.Match.STRANGER));
         }
         assertTrue(new ContactsHelper.Identity(" ",1).hidden());
         var id=new ContactsHelper.Identity("91234567",1);
-        assertEquals("陌生来电",id.callerContext(ContactsHelper.Match.STRANGER));
-        assertEquals("通讯录熟人",id.callerContext(ContactsHelper.Match.CONTACT));
+        assertEquals("unknown caller",id.callerContext(ContactsHelper.Match.STRANGER));
+        assertEquals("saved contact",id.callerContext(ContactsHelper.Match.CONTACT));
     }
     @Test public void preservesForeignNumbersAndHandlesWithheldIds(){
         assertEquals(List.of("+85212345678"),ContactsHelper.candidates("+852 1234-5678"));
@@ -150,10 +150,10 @@ public class ContactsHelperTest {
     @Test public void greetingsAcceptNeutralSpeechAndRejectNamedIdentityClaims(){
         assertTrue(Config.validGreeting(Config.DEFAULT_GREETING));
         assertTrue(Config.validGreeting("您好，您也可以发 email。"));
-        for(String text:List.of("  ","我是机主本人","AI","Ａ．Ｉ","我是AI","机主就是我","机主本人","我是机主","我是 AI 助理","机器人接听","这里是合成语音"))
+        for(String text:List.of("  ","我是机主本人","机主就是我","机主本人","我是机主","我係機主","I am the owner","This is the owner speaking"))
             assertFalse(Config.validGreeting(text));
     }
     @Test public void toolCategoriesAreExactlyTheNewFive(){
-        assertEquals(List.of("配送","骚扰","催收","熟人","其他"),SocketVoiceEngine.CATEGORIES);
+        assertEquals(List.of("delivery","spam","collection","contact","other"),SocketVoiceEngine.CATEGORIES);
     }
 }

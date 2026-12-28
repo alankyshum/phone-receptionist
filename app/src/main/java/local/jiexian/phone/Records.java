@@ -34,7 +34,7 @@ final class Records extends SQLiteOpenHelper {
     }
     private volatile String activeId="";
     static final String RECOVER_ORPHANS="UPDATE calls SET ended=CASE WHEN started>0 THEN started ELSE ? END,"+
-            "status='代接中断' WHERE ended=0 AND id<>?";
+            "status='Interrupted' WHERE ended=0 AND id<>?";
     @Override public void onOpen(SQLiteDatabase db){
         super.onOpen(db);
         if(!db.isReadOnly())db.execSQL(RECOVER_ORPHANS,new Object[]{System.currentTimeMillis(),activeId});
@@ -45,7 +45,7 @@ final class Records extends SQLiteOpenHelper {
     static File audio(Context c, String id) { return new File(c.getFilesDir(), id + ".wav"); }
     void start(String id, String number, boolean test) {
         ContentValues v = new ContentValues();
-        v.put("id",id); v.put("started",System.currentTimeMillis()); v.put("number",number); v.put("status",test ? "线路测试" : "通话中");
+        v.put("id",id); v.put("started",System.currentTimeMillis()); v.put("number",number); v.put("status",test ? "Line test" : "In call");
         activeId=id;
         getWritableDatabase().insertOrThrow("calls",null,v);
     }
@@ -59,7 +59,7 @@ final class Records extends SQLiteOpenHelper {
     volatile long summaryRevision;
     synchronized void changed(){summaryRevision++;}
     static String summaryCategory(String original,String proposed){
-        return "催收".equals(original) || "骚扰".equals(original)?original:proposed;
+        return "collection".equals(original) || "spam".equals(original)?original:proposed;
     }
     boolean summarized(String id,String original,DeepSeekSummary.Summary result){
         ContentValues v=new ContentValues();
@@ -72,8 +72,8 @@ final class Records extends SQLiteOpenHelper {
     private Entry read(Cursor c) { return new Entry(c.getString(0),c.getLong(1),c.getLong(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getInt(8)!=0); }
     private static final String FIELDS = "id,started,ended,number,category,note,transcript,status,callback";
     record Recent(String id,long started,String category,String note,String status,String number,boolean callback){
-        String displayNumber(){return number.isBlank()?"未知号码":number;}
-        String label(){return (callback?"需回电·":"")+(category.isBlank()?"来电代接":category);}
+        String displayNumber(){return number.isBlank()?"Unknown number":number;}
+        String label(){return (callback?"Call back · ":"")+(category.isBlank()?"Phone Receptionist":SocketVoiceEngine.categoryLabel(category));}
         String summary(){return note.isBlank()?status:note;}
     }
     private static final String RECENT="SELECT id,started,category,note,status,number,callback FROM calls";

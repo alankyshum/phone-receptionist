@@ -16,16 +16,16 @@ public class CallRaceTest {
     }
     @Test public void finalDeadlineRestoresMicEvenWhenDisconnectingSkipsTheRetry(){
         for(int state:new int[]{android.telecom.Call.STATE_ACTIVE,android.telecom.Call.STATE_DISCONNECTING}){
-            var outcome=new PhoneService.CallOutcome();outcome.sent=true;outcome.requestedReason="代接已挂断";
+            var outcome=new PhoneService.CallOutcome();outcome.sent=true;outcome.requestedReason="Assistant hung up";
             var mic=new PhoneService.MicState();mic.acquire(false);
             int[] requests={0};
             var attempt=new PhoneService.DisconnectRetry(()->state,()->requests[0]++,()->{
-                assertEquals("自动挂断失败，请手动挂断或接手",outcome.hangupFailed());
+                assertEquals("Could not hang up automatically. Hang up or take over",outcome.hangupFailed());
                 assertFalse(mic.release());
             });
             attempt.retry.run();assertTrue(outcome.sent);assertTrue(mic.owned);
             assertEquals(state==android.telecom.Call.STATE_ACTIVE?1:0,requests[0]);
-            attempt.verify.run();assertFalse(outcome.sent);assertEquals("代接已挂断",outcome.requestedReason);assertFalse(mic.owned);
+            attempt.verify.run();assertFalse(outcome.sent);assertEquals("Assistant hung up",outcome.requestedReason);assertFalse(mic.owned);
             assertTrue(PhoneService.actionAllowed("take",state,outcome.sent));
         }
     }
@@ -49,7 +49,7 @@ public class CallRaceTest {
         var cleared=new java.util.ArrayList<Integer>();
         ResultNotice.clearServiceNotices(cleared::add);
         assertEquals(java.util.List.of(701,702),cleared);
-        outcome.reset();assertEquals("本机已结束通话",outcome.endReason(android.telecom.DisconnectCause.LOCAL));
+        outcome.reset();assertEquals("Call ended on this phone",outcome.endReason(android.telecom.DisconnectCause.LOCAL));
     }
     @Test public void handbackInterventionOrRemoteDisconnectOverridesOriginalSilenceReason(){
         for(boolean toggle:new boolean[]{false,true}){
@@ -59,9 +59,9 @@ public class CallRaceTest {
             outcome.hangupFailed();mic.release();
             if(toggle)assertTrue(outcome.toggleMic(mic)); // muting an already restored, open microphone
             String remote=outcome.endReason(android.telecom.DisconnectCause.REMOTE);
-            assertEquals("对方已挂断",remote);assertTrue(ResultNotice.eligible(true,false,"",remote,false));
+            assertEquals("Caller hung up",remote);assertTrue(ResultNotice.eligible(true,false,"",remote,false));
             String local=outcome.endReason(android.telecom.DisconnectCause.LOCAL);
-            assertEquals(toggle?"本机已结束通话":SilenceMonitor.END_REASON,local);
+            assertEquals(toggle?"Call ended on this phone":SilenceMonitor.END_REASON,local);
             assertEquals(toggle,ResultNotice.eligible(true,false,"",local,false));
             outcome.reset();assertFalse(outcome.ownerIntervened);
         }
@@ -86,8 +86,8 @@ public class CallRaceTest {
     }
     @Test public void localHangupRequiresAnUnqualifiedOwnerCommand(){
         for(String command:new String[]{"不需要直接挂"," 直接，挂断！","马上挂","把电话挂了"})assertTrue(PhoneService.immediateHangup(command));
-        for(String guide:new String[]{"说不需要然后挂掉","问他哪家机构","让他发微信说","别挂断","告诉对方直接挂"})assertFalse(PhoneService.immediateHangup(guide));
-        assertTrue(SocketVoiceEngine.guidePrompt("说不需要然后挂掉").contains("传话后立即调用 finish_call"));
+        for(String guide:new String[]{"说不需要然后挂掉","Ask which company","Ask them to text","别挂断","告诉对方直接挂"})assertFalse(PhoneService.immediateHangup(guide));
+        assertTrue(SocketVoiceEngine.guidePrompt("说不需要然后挂掉",CallLanguage.ENGLISH).contains("call finish_call"));
     }
     @Test public void sideVerdictCannotOverruleContactOrOwner(){
         assertTrue(PhoneService.allowsVerdict(ContactsHelper.Match.STRANGER,false,false));
@@ -150,7 +150,7 @@ public class CallRaceTest {
         outcome.observeMute(mic,true,true);
         assertTrue(mic.muted);
         assertTrue(outcome.ownerIntervened);
-        assertEquals("本机已结束通话",outcome.endReason(local));
+        assertEquals("Call ended on this phone",outcome.endReason(local));
         assertTrue(ResultNotice.eligible(true,false,"",outcome.endReason(local),false));
     }
     @Test public void micStartsMutedCanToggleAndRestoresOriginalOnTakeover(){
@@ -163,7 +163,7 @@ public class CallRaceTest {
     }
     @Test public void guideCancelsOnlyUnsentFinishAndKeepsItsRecordedInformation(){
         var outcome=new PhoneService.CallOutcome();
-        outcome.recordTool("end","配送","放门口",false,true,android.telecom.Call.STATE_ACTIVE,new PhoneService.StreamLoss(),()->{});
+        outcome.recordTool("end","delivery","放门口",false,true,android.telecom.Call.STATE_ACTIVE,new PhoneService.StreamLoss(),()->{});
         assertTrue(outcome.resumeAfterGuide());assertNull(outcome.pending);
         assertEquals("放门口",outcome.notes.note);
         outcome.pending="next";outcome.sent=true;
@@ -182,7 +182,7 @@ public class CallRaceTest {
         var loss=new PhoneService.StreamLoss();
         int[] attempts={0};
         var line=brokenOutput(new IllegalStateException("enqueue stopped"),attempts);
-        Runnable closed=()->loss.start("电话音频中断",0);
+        Runnable closed=()->loss.start("Phone audio interrupted",0);
         loss.play(line,new byte[2],closed);
         assertTrue(loss.pending());
         loss.play(line,new byte[2],()->fail("duplicate play failure"));
@@ -197,12 +197,12 @@ public class CallRaceTest {
             var loss=new PhoneService.StreamLoss();
             int[] attempts={0};
             var line=brokenOutput(new android.os.RemoteException("line closed"),attempts);
-            Runnable closed=()->loss.start("电话音频中断",25);
+            Runnable closed=()->loss.start("Phone audio interrupted",25);
             if(interrupt)assertEquals(0,loss.interrupt(line,closed));
             else loss.play(line,new byte[2],closed);
             assertEquals(1,attempts[0]);
             assertNull(loss.confirm(624,android.telecom.Call.STATE_ACTIVE,false));
-            assertEquals("电话音频中断",loss.confirm(625,android.telecom.Call.STATE_ACTIVE,false));
+            assertEquals("Phone audio interrupted",loss.confirm(625,android.telecom.Call.STATE_ACTIVE,false));
         }
     }
     @Test public void finishDuringEofGracePreservesDeliveryForResultNotification(){
@@ -212,8 +212,8 @@ public class CallRaceTest {
         assertNull(loss.confirm(100,android.telecom.Call.STATE_ACTIVE,false));
         var saved=new java.util.ArrayList<Records.Recent>();
         Runnable persist=()->saved.add(new Records.Recent("call",0,outcome.notes.category,outcome.notes.note,
-                "通话中","",outcome.notes.needsCallback));
-        assertFalse(outcome.recordTool("finish","配送","外卖放门口",false,true,android.telecom.Call.STATE_ACTIVE,loss,persist));
+                "In call","",outcome.notes.needsCallback));
+        assertFalse(outcome.recordTool("finish","delivery","外卖放门口",false,true,android.telecom.Call.STATE_ACTIVE,loss,persist));
         assertEquals("finish",outcome.pending);
         assertTrue(loss.pending());assertFalse(outcome.sent);
         loss.cancel(); // Telecom delivered DISCONNECTED before the grace timer.
@@ -221,13 +221,13 @@ public class CallRaceTest {
         assertEquals(1,saved.size());
         Records.Recent row=saved.get(0);
         assertTrue(ResultNotice.eligible(true,false,outcome.notes.category));
-        assertEquals("配送",row.label());assertEquals("外卖放门口",row.summary());
+        assertEquals("Delivery",row.label());assertEquals("外卖放门口",row.summary());
         assertEquals(row.summary(),outcome.notes.note);
     }
     @Test public void disconnectingFinishUpdatesNotesWithoutRequestingAnotherHangup(){
         var outcome=new PhoneService.CallOutcome();
         var saved=new java.util.ArrayList<String>();
-        assertFalse(outcome.recordTool("late","熟人","请回电",true,true,android.telecom.Call.STATE_DISCONNECTING,new PhoneService.StreamLoss(),
+        assertFalse(outcome.recordTool("late","contact","请回电",true,true,android.telecom.Call.STATE_DISCONNECTING,new PhoneService.StreamLoss(),
                 ()->saved.add(outcome.notes.note)));
         assertNull(outcome.pending);assertTrue(outcome.notes.needsCallback);
         assertEquals(java.util.List.of("请回电"),saved);
@@ -242,9 +242,9 @@ public class CallRaceTest {
     }
     @Test public void persistentActiveStreamLossReportsOnceAfterGracePeriod(){
         var loss=new PhoneService.StreamLoss();
-        loss.start("电话音频中断",10);
+        loss.start("Phone audio interrupted",10);
         assertNull(loss.confirm(609,android.telecom.Call.STATE_ACTIVE,false));
-        assertEquals("电话音频中断",loss.confirm(611,android.telecom.Call.STATE_ACTIVE,false));
+        assertEquals("Phone audio interrupted",loss.confirm(611,android.telecom.Call.STATE_ACTIVE,false));
         assertNull(loss.confirm(612,android.telecom.Call.STATE_ACTIVE,false));
     }
     @Test public void lateNumberPresentationAndRepeatedNumbersInvalidateOldDecisions(){

@@ -69,9 +69,9 @@ class MimoVoiceEngine extends SocketVoiceEngine {
 
     private static String httpFailureText(int code){
         return switch(code){
-            case 401,403 -> "鉴权失败（HTTP "+code+"）";
-            case 402 -> "账户额度不足（HTTP 402）";
-            case 429 -> "请求过于频繁（HTTP 429）";
+            case 401,403 -> "Authentication failed (HTTP "+code+")";
+            case 402 -> "Account balance too low (HTTP 402)";
+            case 429 -> "Too many requests (HTTP 429)";
             default -> "HTTP "+code;
         };
     }
@@ -124,8 +124,8 @@ class MimoVoiceEngine extends SocketVoiceEngine {
     @Override public void open(int ms,String temporaryKey){
         try{
             apiKey=temporaryKey.isEmpty()?config.key(provider):temporaryKey;
-        }catch(Exception e){fail("无法读取小米 MiMo API Key");return;}
-        if(apiKey.isEmpty()){fail("请填写小米 MiMo API Key");return;}
+        }catch(Exception e){fail("Could not read the Xiaomi MiMo API key");return;}
+        if(apiKey.isEmpty()){fail("Enter the Xiaomi MiMo API key");return;}
         int probeMs=Math.max(1500,ms);
         OkHttpClient probeClient=client.newBuilder().callTimeout(probeMs,TimeUnit.MILLISECONDS).build();
         worker.execute(()->{
@@ -137,11 +137,11 @@ class MimoVoiceEngine extends SocketVoiceEngine {
                 if(closed){call.cancel();return;}
                 try(Response resp=call.execute()){
                     int code=resp.code();
-                    if(!resp.isSuccessful()){postToMain(()->fail("小米 MiMo · "+httpFailureText(code)));return;}
+                    if(!resp.isSuccessful()){postToMain(()->fail("Xiaomi MiMo · "+httpFailureText(code)));return;}
                     postToMain(this::connected);
                 }
             }catch(Exception e){
-                if(!closed)postToMain(()->fail("小米 MiMo · 连接超时或网络失败"));
+                if(!closed)postToMain(()->fail("Xiaomi MiMo · connection timed out or network failed"));
             }finally{
                 if(activeProbe==call)activeProbe=null;
             }
@@ -156,7 +156,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
             return;
         }
         String text=greeting();
-        appendCaption("代接",text);
+        appendCaption("Assistant",text);
         try{
             synchronized(history){
                 history.add(obj("role","assistant","content",text));
@@ -170,11 +170,11 @@ class MimoVoiceEngine extends SocketVoiceEngine {
         if(!ready || closed || ending || callerSpeaking
                 || pendingWorkerTurns.get()>0 || hasActivePlaybackBatch()
                 || activeAsr!=null || activeChat!=null || activeTts!=null)return false;
-        String words=attempt==1?"喂，您好，您还在吗？":"喂？听得到吗？没人说话我先挂了哈。";
+        String words=silenceWords(attempt,language());
         final String cmd="mimo-silence-"+(++silenceSeq);
         silenceRequest=cmd;
         postToMain(()->{if(!closed)events.silenceReceipt(cmd,true);});
-        appendCaption("代接",words);
+        appendCaption("Assistant",words);
         streamTts(words,false,cmd);
         return true;
     }
@@ -198,7 +198,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
     }
 
     JSONArray buildChatMessages()throws JSONException{
-        JSONArray msgs=new JSONArray().put(obj("role","system","content",instructions()+"\n机主偏好："+rules()));
+        JSONArray msgs=new JSONArray().put(obj("role","system","content",instructions()+"\nOwner's preferences: "+rules()));
         synchronized(history){
             for(JSONObject m:history){
                 String role=m.optString("role");
@@ -229,9 +229,9 @@ class MimoVoiceEngine extends SocketVoiceEngine {
         int turn=turnGen.incrementAndGet();
         cancelObsoleteChat();
         resumeConversation();
-        appendCaption("机主指导",trimmed);
+        appendCaption("You",trimmed);
         events.guideAccepted(trimmed);
-        String prompt=guidePrompt(trimmed);
+        String prompt=guidePrompt(trimmed,language());
         submitWorkerTurn(()->{
             if(closed)return;
             appendUserHistory(prompt);
@@ -348,7 +348,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
             String b64=Base64.getEncoder().encodeToString(wavWrap(pcm16k,16000));
             JSONArray content=new JSONArray()
                     .put(obj("type","input_audio","input_audio",obj("data","data:audio/wav;base64,"+b64)))
-                    .put(obj("type","text","text","请直接转写这段通话语音内容，不要多余解释。"));
+                    .put(obj("type","text","text","Transcribe this call audio exactly, with no extra explanation."));
             JSONObject payload=obj("model",Config.MIMO_ASR_MODEL,
                     "messages",new JSONArray().put(obj("role","user","content",content)),
                     "temperature",0.0);
@@ -359,7 +359,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
             try(Response resp=call.execute()){
                 int code=resp.code();
                 if(isFatalHttp(code) || code==400 || code==404){
-                    postToMain(()->fail("小米 MiMo · "+httpFailureText(code)));
+                    postToMain(()->fail("Xiaomi MiMo · "+httpFailureText(code)));
                     return null;
                 }
                 if(!resp.isSuccessful() || resp.body()==null)return "";
@@ -367,7 +367,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
                 return json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","").trim();
             }
         }catch(IOException e){
-            if(!closed)postToMain(()->fail("小米 MiMo · 语音识别超时或连接中断"));
+            if(!closed)postToMain(()->fail("Xiaomi MiMo · speech recognition timed out or disconnected"));
             return null;
         }catch(Exception e){
             if(!closed)android.util.Log.w("ReceptionistVoice","MiMo ASR parse error",e);
@@ -392,7 +392,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
                     if(closed)return;
                     lastCaller=callerText;
                     events.transcriptActivity(true,"");
-                    appendCaption("来电",callerText);
+                    appendCaption("Caller",callerText);
                 });
             }
         }
@@ -409,7 +409,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
         try(Response resp=call.execute()){
             int code=resp.code();
             if(isFatalHttp(code) || code==400 || code==404){
-                postToMain(()->fail("小米 MiMo · "+httpFailureText(code)));
+                postToMain(()->fail("Xiaomi MiMo · "+httpFailureText(code)));
                 return null;
             }
             if(!resp.isSuccessful() || resp.body()==null)return null;
@@ -450,7 +450,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
                         for(int i=0;i<toolCalls.length();i++){
                             JSONObject tc=toolCalls.optJSONObject(i);
                             String id=tc==null?"mimo-"+gen+"-"+turn+"-"+i:tc.optString("id","mimo-"+gen+"-"+turn+"-"+i);
-                            history.add(obj("role","tool","tool_call_id",id,"content","已记录"));
+                            history.add(obj("role","tool","tool_call_id",id,"content","recorded"));
                         }
                         pendingReply=!hasFinish;
                     }
@@ -497,7 +497,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
                                     for(int i=0;i<toolCalls.length();i++){
                                         JSONObject tc=toolCalls.optJSONObject(i);
                                         String id=tc==null?"mimo-"+gen+"-"+turn+"-"+i:tc.optString("id","mimo-"+gen+"-"+turn+"-"+i);
-                                        history.add(obj("role","tool","tool_call_id",id,"content","已记录"));
+                                        history.add(obj("role","tool","tool_call_id",id,"content","recorded"));
                                     }
                                 }
                                 pendingReply=false;
@@ -507,7 +507,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
                     }
                     if(doPost && !closed && gen==guideGen.get()){
                         events.transcriptActivity(false,"");
-                        appendCaption("代接",reply);
+                        appendCaption("Assistant",reply);
                         if(applyRecordTools!=null)applyRecordTools.run();
                     }
                 };
@@ -521,7 +521,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
             }
         }catch(IOException e){
             if(!closed && gen==guideGen.get() && turn==turnGen.get()){
-                postToMain(()->fail("小米 MiMo · 对话生成超时或连接中断"));
+                postToMain(()->fail("Xiaomi MiMo · reply generation timed out or disconnected"));
             }
         }catch(Exception e){
             if(!closed)android.util.Log.w("ReceptionistVoice","MiMo chat error",e);
@@ -568,7 +568,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
 
     BufferedSource openTtsSource(String text,boolean preview,int expectedGen,int expectedTurn,int myTtsGen)throws Exception{
         JSONArray msgs=new JSONArray()
-                .put(obj("role","user","content","自然放松的大陆日常口语，语速正常偏轻快，像替家人朋友顺手接电话。"))
+                .put(obj("role","user","content","Natural, relaxed everyday speech at a slightly brisk pace, like a friend picking up the phone for someone."))
                 .put(obj("role","assistant","content",text));
         JSONObject payload=obj("model",Config.MIMO_TTS_MODEL,"messages",msgs,
                 "audio",obj("format","pcm16","voice",selected.voice()),"stream",true);
@@ -581,7 +581,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
         if(!resp.isSuccessful() || resp.body()==null){
             resp.close();
             if(preview || isFatalHttp(code) || code==400 || code==404){
-                postToMain(()->fail(preview?"小米 MiMo 试听失败（HTTP "+code+"）":"小米 MiMo · "+httpFailureText(code)));
+                postToMain(()->fail(preview?"Xiaomi MiMo preview failed (HTTP "+code+")":"Xiaomi MiMo · "+httpFailureText(code)));
             }
             return null;
         }
@@ -621,7 +621,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
             }
             if(preview && !closed){
                 if(receivedAudio && sawDone)postBatchMain(batch,events::audioDone);
-                else if(myTtsGen==ttsGen.get())postBatchMain(batch,()->fail("小米 MiMo 试听未完整结束"));
+                else if(myTtsGen==ttsGen.get())postBatchMain(batch,()->fail("Xiaomi MiMo preview did not finish"));
             }else if(onComplete!=null && ttsStillValid(expectedGen,expectedTurn,myTtsGen,false) && receivedAudio && sawDone){
                 postBatchMain(batch,()->{
                     if(audiblePlayed.get() && ttsStillValid(expectedGen,expectedTurn,myTtsGen,false))onComplete.run();
@@ -629,7 +629,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
             }
         }catch(Exception e){
             if(!closed && ttsStillValid(expectedGen,expectedTurn,myTtsGen,preview)){
-                postBatchMain(batch,()->fail(preview?"小米 MiMo 试听连接中断":"小米 MiMo · 语音合成超时或连接中断"));
+                postBatchMain(batch,()->fail(preview?"Xiaomi MiMo preview connection lost":"Xiaomi MiMo · speech synthesis timed out or disconnected"));
             }
         }finally{
             activeTts=null;
@@ -646,7 +646,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
     private void appendCaption(String role,String words){
         if(words==null || words.isBlank())return;
         if(captions.length()>0)captions.append('\n');
-        captions.append(role).append("　").append(words);
+        captions.append(role).append("\u3000").append(words);
         events.captions(captions.toString(),lastCaller);
     }
 

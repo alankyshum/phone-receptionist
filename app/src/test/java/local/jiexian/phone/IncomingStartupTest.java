@@ -112,7 +112,7 @@ public class IncomingStartupTest {
     @Test public void firstWindowPrecedesWakeNoticeAndLookup()throws Exception{
         String added=body("PhoneService","void onCallAdded(Call call)");
         ordered(added,"if(target!=null)", "switch(additionalCall(target,call,getCalls(),PhoneService::competingCall))",
-                "case IGNORE -> {return;}", "release(\"另一通电话进入，已交回本人\",true);return;",
+                "case IGNORE -> {return;}", "release(\"Another call came in, so this one was handed back to you\",true);return;",
                 "case FINISH_PREVIOUS -> release(endReason(target),false);",
                 "if(!eligibleIncoming", "onlyCompetingCall(call)", "return;", "prepareLookup(",
                 "target=call","id=UUID","ringDue=","registerCallback","CallOverlay.newCall",
@@ -121,7 +121,7 @@ public class IncomingStartupTest {
         assertEquals(added.indexOf("showNotice("),added.lastIndexOf("showNotice("));
         assertFalse(added.contains("main.post"));
         String prep=body("PhoneService","void prepareLookup(");
-        ordered(prep,"removeCallbacks(autoAnswer)","closeModel()","lookup=request","正在核对通讯录，手机继续响铃");
+        ordered(prep,"removeCallbacks(autoAnswer)","closeModel()","lookup=request","Checking contacts while the phone keeps ringing");
         assertFalse(prep.contains("showNotice"));
         ordered(body("PhoneService","void startLookup("),"main.post","if(target!=call","request.current","showNotice(false)");
         ordered(body("PhoneService","void release(String"),"removeCallbacks(autoAnswer)","clearServiceNotices","target=null");

@@ -31,7 +31,7 @@ class Screen extends Activity {
     static final int RED=0xFFB91C1C, RED_SOFT=0xFFFEE2E2;
     static final int SLATE=0xFF475569, SLATE_SOFT=0xFFF1F5F9;
     static final int SKY=0xFF0369A1, SKY_SOFT=0xFFE0F2FE;
-    /** Button looks: fill, text and outline colours. {@code GO} is the solid green 「我自己接听」. */
+    /** Button looks: fill, text and outline colours. {@code GO} is the solid green "I'll answer". */
     enum Tone {
         PRIMARY(TEAL,Color.WHITE,0), TONAL(TEAL_WASH,TEAL,TEAL_SOFT), NEUTRAL(SLATE_SOFT,SLATE,0),
         OUTLINE(CARD,BODY,FIELD_LINE), DANGER(CARD,RED,0xFFFECACA), DANGER_SOLID(RED,Color.WHITE,0),
@@ -153,7 +153,7 @@ class Screen extends Activity {
             }
         }
         /** Caller and receptionist bubbles are width-capped; guidance and plain lines span the row. */
-        static boolean hasMaxWidth(String role){return "代接".equals(role) || "来电".equals(role);}
+        static boolean hasMaxWidth(String role){return "Assistant".equals(role) || "Caller".equals(role);}
         private View bubble(Turn turn,int maxWidth,float size,boolean selectable){
             LinearLayout holder=column();holder.setTag(turn.role());
             LinearLayout bubble=column();
@@ -161,17 +161,17 @@ class Screen extends Activity {
             words.setPadding(0,dp(5),0,0);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.topMargin=dp(8);
             switch(turn.role()){
-                case "代接" -> {
-                    tag=badge("代接",TEAL,TEAL_SOFT);bubble.setBackground(round(TEAL_WASH,16,TEAL_SOFT));
+                case "Assistant" -> {
+                    tag=badge("Assistant",TEAL,TEAL_SOFT);bubble.setBackground(round(TEAL_WASH,16,TEAL_SOFT));
                     holder.setGravity(Gravity.END);lp.leftMargin=dp(28);
                     words.setMaxWidth(maxWidth);
                 }
-                case "机主指导" -> {
-                    tag=badge("机主指导",Color.WHITE,AMBER);bubble.setBackground(round(AMBER_SOFT,16,0xFFFCD34D));
+                case "You" -> {
+                    tag=badge("You",Color.WHITE,AMBER);bubble.setBackground(round(AMBER_SOFT,16,0xFFFCD34D));
                     lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);words.setTextColor(0xFF78350F);
                 }
-                case "来电" -> {
-                    tag=badge("来电",Color.WHITE,0xFF334155);bubble.setBackground(round(SLATE_SOFT,16,LINE));
+                case "Caller" -> {
+                    tag=badge("Caller",Color.WHITE,0xFF334155);bubble.setBackground(round(SLATE_SOFT,16,LINE));
                     lp.rightMargin=dp(28);words.setMaxWidth(maxWidth);
                 }
                 default -> {
@@ -295,7 +295,7 @@ class Screen extends Activity {
         top.setVisibility(View.VISIBLE);
         LinearLayout r=row(top);
         if(back){
-            TextView arrow=text("←",22,INK,true);arrow.setGravity(Gravity.CENTER);arrow.setContentDescription("返回");
+            TextView arrow=text("←",22,INK,true);arrow.setGravity(Gravity.CENTER);arrow.setContentDescription("Back");
             arrow.setBackground(pressable(round(CARD,22,LINE),22,0x220F172A));
             arrow.setOnClickListener(v->finish());
             r.addView(arrow,new LinearLayout.LayoutParams(dp(44),dp(44)));gap(r,12);
@@ -438,15 +438,15 @@ class Screen extends Activity {
     }
 
     // ---- captions ----------------------------------------------------------------------------
-    /** One speaker turn parsed from the engines' "角色　内容" caption lines. */
+    /** One speaker turn parsed from the engines' "role\\u3000words" caption lines. */
     record Turn(String role,String words){}
     static List<Turn> turns(String captions){
         ArrayList<Turn> list=new ArrayList<>();
         if(captions==null || captions.isBlank())return list;
         for(String line:captions.split("\n",-1)){
             String role=null,words=line;
-            for(String known:new String[]{"来电","代接","机主指导"}){
-                if(line.startsWith(known+"　")){role=known;words=line.substring(known.length()+1);break;}
+            for(String known:new String[]{"Caller","Assistant","You"}){
+                if(line.startsWith(known+"\u3000")){role=known;words=line.substring(known.length()+1);break;}
             }
             if(role==null && !list.isEmpty()){
                 Turn last=list.remove(list.size()-1);list.add(new Turn(last.role(),last.words()+"\n"+line));
@@ -462,9 +462,9 @@ class Screen extends Activity {
     // ---- categories --------------------------------------------------------------------------
     static int[] categoryColors(String category){
         return switch(category){
-            case "配送" -> new int[]{SKY,SKY_SOFT};
-            case "熟人" -> new int[]{GREEN,GREEN_SOFT};
-            case "骚扰","催收" -> new int[]{RED,RED_SOFT};
+            case "delivery" -> new int[]{SKY,SKY_SOFT};
+            case "contact" -> new int[]{GREEN,GREEN_SOFT};
+            case "spam","collection" -> new int[]{RED,RED_SOFT};
             default -> new int[]{SLATE,SLATE_SOFT};
         };
     }

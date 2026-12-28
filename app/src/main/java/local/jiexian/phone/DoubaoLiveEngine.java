@@ -46,16 +46,16 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
     private boolean silenceInFlight,previewCompleted,turnInterrupted,replyStreaming,hasUnansweredAsr;
     private int silenceSeq,finishSeq,turnGeneration,activeTurnGeneration,staleStreamsToDrain;
     private static final int MAX_GUNZIP_BYTES=2*1024*1024;
-    private static final Pattern NEGATED_HANGUP=Pattern.compile("(?:别|不要|不用|先别|切勿|莫)[^，。！？,.!?]{0,4}(?:挂电话|挂断|挂了)|不需要(?:客气|谢|多礼|这么客气)");
+    private static final Pattern NEGATED_HANGUP=Pattern.compile("(?:别|不要|不用|先别|切勿|莫|唔好|唔使)[^，。！？,.!?]{0,4}(?:挂电话|挂断|挂了|收线)|不需要(?:客气|谢|多礼|这么客气)|(?i:don't hang up|do not hang up)");
     private static final Pattern EXPLICIT_CLOSING=Pattern.compile(
-            "(?:(?:这边|那我|我就|我先)?(?:先挂了|先挂断了|挂了哈|挂了吧|先挂电话了)[。！!~～哈吧呀]*$"
-            +"|(?:不需要|不用了)[，,、 ]*(?:谢谢|多谢)?[，,、 ]*(?:再见|拜拜|先挂了)[。！!~～]*$"
+            "(?:(?:这边|那我|我就|我先)?(?:先挂了|先挂断了|挂了哈|挂了吧|先挂电话了|收線喇|收線啦)[。！!~～哈吧呀]*$"
+            +"|(?:不需要|不用了|唔使喇)[，,、 ]*(?:谢谢|多谢|唔該)?[，,、 ]*(?:再见|拜拜|先挂了)[。！!~～]*$"
             +"|(?:好的|收到|明白|记下了)[^。！？!?]{0,12}(?:再见|拜拜|先挂了)[。！!~～]*$"
-            +"|请?(?:不要|别)再打(?:过来|来了|电话)?[了。！!~～]*$)");
-    private static final Pattern CAT_COLLECT=Pattern.compile("催收|逾期|欠款|还款|违约");
-    private static final Pattern CAT_HARASS=Pattern.compile("贷款|额度|授信|理财|保险|办卡|优惠|回馈|课程|买房|商铺|推销|营销|推广");
-    private static final Pattern CAT_DELIVERY=Pattern.compile("快递|顺丰|京东|菜鸟|驿站|丰巢|外卖|美团|饿了么|骑手|取件|派件|快件|闪送|放在");
-    private static final Pattern CAT_ACQUAINT=Pattern.compile("微信|回电|开会|面试|合作|找你|告诉");
+            +"|请?(?:不要|别)再打(?:过来|来了|电话)?[了。！!~～]*$|(?i:\\b(?:goodbye|bye now|bye)[.!]*$)|拜拜[。！!]*$)");
+    private static final Pattern CAT_COLLECT=Pattern.compile("催收|逾期|欠款|还款|违约|追數|欠債|(?i:debt|overdue|past due|collection)");
+    private static final Pattern CAT_HARASS=Pattern.compile("贷款|额度|授信|理财|保险|办卡|优惠|回馈|课程|买房|商铺|推销|营销|推广|貸款|保險|推銷|(?i:loan|insurance|invest|credit card|offer|promotion|warranty)");
+    private static final Pattern CAT_DELIVERY=Pattern.compile("快递|顺丰|京东|菜鸟|驿站|丰巢|外卖|美团|饿了么|骑手|取件|派件|快件|闪送|放在|速遞|外賣|(?i:delivery|deliver|package|parcel|courier|doordash|uber eats|fedex|usps)");
+    private static final Pattern CAT_ACQUAINT=Pattern.compile("微信|回电|开会|面试|合作|找你|告诉|覆電|(?i:call (?:me )?back|meeting|interview|appointment|let them know|tell them)");
 
     DoubaoLiveEngine(Config config,Events events,String context,Selection selected){
         super(config,events,selected,context);
@@ -177,7 +177,7 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
 
     @Override public void open(int ms,String temporaryKey){
         if(resolvedAppId().isEmpty()){
-            fail("请先填写字节豆包 App ID");
+            fail("Enter the ByteDance Doubao App ID first");
             return;
         }
         super.open(ms,temporaryKey);
@@ -196,7 +196,7 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
         main.post(()->{
             if(closed)return;
             try{handleFrame(decodeFrame(raw));}
-            catch(Exception e){fail("无法解析豆包语音数据包");}
+            catch(Exception e){fail("Could not parse Doubao voice data");}
         });
     }
 
@@ -205,18 +205,18 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
     private boolean sendBinary(byte[] data){
         if(closed || activeSocket==null)return false;
         if(activeSocket.send(ByteString.of(data)))return true;
-        main.post(()->fail("豆包语音连接已断开"));
+        main.post(()->fail("Doubao voice connection lost"));
         return false;
     }
 
     private void startSession()throws JSONException{
         sessionId=UUID.randomUUID().toString();
         sessionCallerContext=currentCallerContext();
-        String systemRole=instructions()+(events.preview()?"":"\n机主偏好："+rules()
-                +"\n【结束通话约定】本通道无工具调用：当确认为推销骚扰、催收，或已记清配送/取件信息准备结束，或机主指示挂断时，请用简短自然的口吻说一句结束语（例如「不需要，谢谢，再见」「好的收到，这边先挂了」）来结束本通电话。");
+        String systemRole=instructions()+(events.preview()?"":"\nOwner's preferences: "+rules()
+                +"\n[Ending calls] There are no tools on this channel. When you have confirmed spam, sales or debt collection, have recorded delivery details and are ready to end, or the owner tells you to hang up, say one short natural closing line ending in goodbye (for example \"No thank you, goodbye\" or \"Got it, goodbye\") to end the call.");
         JSONObject payload=obj(
                 "dialog",obj(
-                        "bot_name","接线员",
+                        "bot_name","Receptionist",
                         "system_role",systemRole,
                         "extra",obj("model",selected.model())
                 ),
@@ -243,11 +243,11 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
             if(events.preview()){
                 JSONObject hello=obj("content",events.previewTarget().isEmpty()?greeting():events.previewTarget());
                 sendBinary(encodeSessionEvent(MSG_CLIENT_FULL,EVT_SAY_HELLO,sessionId,hello.toString().getBytes(StandardCharsets.UTF_8),true));
-            }else if(instruction!=null && instruction.contains("开场白")){
-                if("尚未确定".equals(sessionCallerContext) && !"尚未确定".equals(currentCallerContext())){
+            }else if(instruction!=null && instruction.contains("opening line")){
+                if("not yet determined".equals(sessionCallerContext) && !"not yet determined".equals(currentCallerContext())){
                     sessionCallerContext=currentCallerContext();
-                    String syncPrompt="【来电身份更新：本通电话通讯录判断为「"+sessionCallerContext+"」，机主偏好："+JSONObject.quote(rules())
-                            +"】现在请只原样说出这句开场白，不要多说任何其他内容："+JSONObject.quote(greeting());
+                    String syncPrompt=language().directive()+"\n[Caller update: the contact check for this call is now "+sessionCallerContext+". Owner's preferences: "+JSONObject.quote(rules())
+                            +"] Now say exactly this opening line and nothing else: "+JSONObject.quote(greeting());
                     JSONObject query=obj("content",syncPrompt);
                     sendBinary(encodeSessionEvent(MSG_CLIENT_FULL,EVT_CHAT_TEXT_QUERY,sessionId,query.toString().getBytes(StandardCharsets.UTF_8),true));
                 }else{
@@ -258,13 +258,13 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
                 JSONObject query=obj("content",instruction);
                 sendBinary(encodeSessionEvent(MSG_CLIENT_FULL,EVT_CHAT_TEXT_QUERY,sessionId,query.toString().getBytes(StandardCharsets.UTF_8),true));
             }
-        }catch(JSONException e){fail("无法发送豆包开场请求");}
+        }catch(JSONException e){fail("Could not send the Doubao opening request");}
     }
 
     @Override public boolean promptSilence(int attempt){
         if(!sessionReady || closed || ending)return false;
         try{
-            String words=attempt==1?"喂，您好，您还在吗？":"喂？听得到吗？没人说话我先挂了哈。";
+            String words=silenceWords(attempt,language());
             silenceRequest="doubao-silence-"+(++silenceSeq);
             silenceInFlight=true;
             JSONObject body=obj("start",true,"content",words,"end",true);
@@ -283,12 +283,12 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
         String trimmed=text==null?"":text.trim();
         if(trimmed.isEmpty() || !sessionReady || closed)return false;
         try{
-            JSONObject body=obj("content",guidePrompt(trimmed));
+            JSONObject body=obj("content",guidePrompt(trimmed,language()));
             if(!sendBinary(encodeSessionEvent(MSG_CLIENT_FULL,EVT_CHAT_TEXT_QUERY,sessionId,body.toString().getBytes(StandardCharsets.UTF_8),true)))
                 return false;
             resumeConversation();
             invalidateActiveReply(true);
-            appendCaption("机主指导",trimmed,false);
+            appendCaption("You",trimmed,false);
             events.guideAccepted(trimmed);
             return true;
         }catch(JSONException e){return false;}
@@ -303,10 +303,10 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
 
     private void appendCaption(String role,String delta,boolean incremental){
         if(delta==null || delta.isEmpty())return;
-        if("代接".equals(role)){
+        if("Assistant".equals(role)){
             if(incremental)currentAgent.append(delta);
             else{currentAgent.setLength(0);currentAgent.append(delta);}
-        }else if("来电".equals(role)){
+        }else if("Caller".equals(role)){
             if(!incremental){
                 currentCaller.setLength(0);currentCaller.append(delta);
                 lastCaller=delta;
@@ -315,10 +315,10 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
                 lastCaller=currentCaller.toString();
             }
         }
-        if(!"机主指导".equals(role) && !delta.isBlank())events.transcriptActivity("来电".equals(role),silenceInFlight?silenceRequest:"");
+        if(!"You".equals(role) && !delta.isBlank())events.transcriptActivity("Caller".equals(role),silenceInFlight?silenceRequest:"");
         if(!incremental){
             if(captions.length()>0)captions.append('\n');
-            captions.append(role).append("　").append(delta);
+            captions.append(role).append("\u3000").append(delta);
         }else{
             String prefix=role+"　";
             int lastNl=captions.lastIndexOf("\n");
@@ -386,12 +386,12 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
 
     void handleFrame(Frame frame)throws Exception{
         if(frame.msgType()==MSG_SERVER_ERROR){
-            fail("字节豆包 · 错误("+frame.errorCode()+") "+frame.payloadText());
+            fail("ByteDance Doubao · error ("+frame.errorCode()+") "+frame.payloadText());
             return;
         }
         switch(frame.eventId()){
             case EVT_CONNECTION_STARTED -> startSession();
-            case EVT_CONNECTION_FAILED -> fail("字节豆包 · 鉴权或建连失败："+frame.payloadText());
+            case EVT_CONNECTION_FAILED -> fail("ByteDance Doubao · authentication or connection failed: "+frame.payloadText());
             case EVT_SESSION_STARTED -> {
                 if(!frame.sessionId().isEmpty() && !frame.sessionId().equals(sessionId))break;
                 sessionReady=true;
@@ -404,9 +404,9 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
             }
             case EVT_SESSION_FINISHED -> {
                 if(!frame.sessionId().isEmpty() && !frame.sessionId().equals(sessionId))break;
-                if(!closed && !ending && sessionReady)fail("字节豆包 · 会话已结束");
+                if(!closed && !ending && sessionReady)fail("ByteDance Doubao · session ended");
             }
-            case EVT_SESSION_FAILED,599 -> fail("字节豆包 · 会话异常："+frame.payloadText());
+            case EVT_SESSION_FAILED,599 -> fail("ByteDance Doubao · session error: "+frame.payloadText());
             case EVT_TTS_RESPONSE -> {
                 if(!ending && staleStreamsToDrain==0 && frame.payload().length>0){
                     replyStreaming=true;
@@ -417,13 +417,13 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
                 JSONObject json=new JSONObject(frame.payloadText());
                 if(!acceptAgentJson(json))break;
                 String txt=json.optString("text");
-                if(!txt.isEmpty())appendCaption("代接",txt,false);
+                if(!txt.isEmpty())appendCaption("Assistant",txt,false);
             }
             case EVT_CHAT_RESPONSE -> {
                 JSONObject json=new JSONObject(frame.payloadText());
                 if(!acceptAgentJson(json))break;
                 String txt=json.optString("content");
-                if(!txt.isEmpty())appendCaption("代接",txt,true);
+                if(!txt.isEmpty())appendCaption("Assistant",txt,true);
             }
             case EVT_TTS_ENDED -> {
                 String payloadTxt=frame.payloadText();
@@ -473,7 +473,7 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
                 JSONArray results=obj.optJSONArray("results");
                 if(results!=null && results.length()>0){
                     String txt=results.getJSONObject(0).optString("text");
-                    if(!txt.isEmpty())appendCaption("来电",txt,false);
+                    if(!txt.isEmpty())appendCaption("Caller",txt,false);
                 }
             }
             case EVT_ASR_ENDED -> {
@@ -487,7 +487,7 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
     }
 
     static boolean isExplicitClosingReply(String agentText,String callerContext){
-        if(agentText==null || "通讯录熟人".equals(callerContext))return false;
+        if(agentText==null || "saved contact".equals(callerContext))return false;
         String agent=agentText.trim();
         if(agent.isEmpty() || agent.endsWith("?") || agent.endsWith("？") || agent.matches(".*[吗呢][。！! ]*$"))return false;
         if(NEGATED_HANGUP.matcher(agent).find())return false;
@@ -499,10 +499,10 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
         String caller=lastCaller.trim();
         if(caller.isEmpty() || !isExplicitClosingReply(agent,currentCallerContext()))return;
         String combined=caller+" "+agent;
-        String category=CAT_COLLECT.matcher(combined).find()?"催收"
-                :CAT_HARASS.matcher(combined).find()?"骚扰"
-                :CAT_DELIVERY.matcher(combined).find()?"配送"
-                :CAT_ACQUAINT.matcher(combined).find()?"熟人":"其他";
+        String category=CAT_COLLECT.matcher(combined).find()?"collection"
+                :CAT_HARASS.matcher(combined).find()?"spam"
+                :CAT_DELIVERY.matcher(combined).find()?"delivery"
+                :CAT_ACQUAINT.matcher(combined).find()?"contact":"other";
         String note=caller.length()>40?caller.substring(0,40):caller;
         try{
             dispatch("doubao-finish-"+(++finishSeq),"finish_call",obj("category",category,"note",note));

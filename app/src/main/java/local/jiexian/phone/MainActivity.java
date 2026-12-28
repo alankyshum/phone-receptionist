@@ -53,11 +53,11 @@ public final class MainActivity extends Screen {
         top.setVisibility(View.VISIBLE);top.setPadding(dp(20),dp(14),dp(16),dp(6));
         LinearLayout r=row(top);
         LinearLayout titles=column();
-        titles.addView(text("来电代接",27,INK,true),wide());
+        titles.addView(text("Phone Receptionist",27,INK,true),wide());
         LinearLayout sub=row(titles);sub.setPadding(0,dp(8),0,0);
         engineBadge=badge(sub,"",TEAL,TEAL_SOFT);
         r.addView(titles,weight(1));
-        Button settings=small(r,"设置与音色",Tone.OUTLINE,()->startActivity(new Intent(this,SettingsActivity.class)));
+        Button settings=small(r,"Settings and voices",Tone.OUTLINE,()->startActivity(new Intent(this,SettingsActivity.class)));
         settings.setMinHeight(dp(42));settings.setMinimumHeight(dp(42));
     }
 
@@ -73,12 +73,12 @@ public final class MainActivity extends Screen {
         captionBox=column();captionBox.setPadding(0,0,0,dp(4));
         captionScroll.addView(captionBox,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams lp=wide();lp.topMargin=dp(6);callCard.addView(captionScroll,lp);
-        captionsEmpty=note(callCard,"实时字幕会显示在这里");captionsEmpty.setVisibility(View.GONE);
+        captionsEmpty=note(callCard,"Live captions appear here");captionsEmpty.setVisibility(View.GONE);
 
         coaching=column();coaching.setVisibility(View.GONE);
         LinearLayout.LayoutParams clp=wide();clp.topMargin=dp(14);callCard.addView(coaching,clp);
         coaching.setBackground(round(FIELD,16,LINE));coaching.setPadding(dp(12),dp(10),dp(12),dp(12));
-        TextView title=text("实时文字指导",13.5f,BODY,true);title.setPadding(0,dp(2),0,0);coaching.addView(title,wide());
+        TextView title=text("Live text guidance",13.5f,BODY,true);title.setPadding(0,dp(2),0,0);coaching.addView(title,wide());
         Flow quick=flow(coaching,8,8);
         for(int i=0;i<3;i++){
             TextView chip=chip(quick,"",()->{});
@@ -89,7 +89,7 @@ public final class MainActivity extends Screen {
             });
         }
         LinearLayout send=row(coaching);((LinearLayout.LayoutParams)send.getLayoutParams()).topMargin=dp(10);
-        guideText=input(null,"打字让接线员替你问…","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        guideText=input(null,"Type what the assistant should ask…","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         guideText.setMaxLines(4);
         guideText.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -100,23 +100,23 @@ public final class MainActivity extends Screen {
             public void afterTextChanged(android.text.Editable s){}
         });
         send.addView(guideText,weight(1));gap(send,8);
-        sendGuide=button(null,"发送",Tone.PRIMARY,this::sendGuide);
+        sendGuide=button(null,"Send",Tone.PRIMARY,this::sendGuide);
         send.addView(sendGuide,new LinearLayout.LayoutParams(-2,-2));
 
         // Ringing fallback (overlay not permitted): hero AI button on top, left-reject / right-answer below.
         ringRow=column();
         LinearLayout.LayoutParams rlp=wide();rlp.topMargin=dp(12);callCard.addView(ringRow,rlp);
-        manual=button(null,"立即 AI 接管",Tone.PRIMARY,()->{});
+        manual=button(null,"Let AI answer now",Tone.PRIMARY,()->{});
         bindAction(manual,"answer");
         manual.setMinHeight(dp(54));manual.setTextSize(16.5f);manual.setSingleLine(true);
         ringRow.addView(manual,wide());
         LinearLayout bottomRing=row(null);
         LinearLayout.LayoutParams brlp=wide();brlp.topMargin=dp(10);ringRow.addView(bottomRing,brlp);
-        rejectBtn=button(null,"拒接",Tone.DANGER_SOLID,()->{});
+        rejectBtn=button(null,"Decline",Tone.DANGER_SOLID,()->{});
         bindAction(rejectBtn,"reject");
         rejectBtn.setMinHeight(dp(50));rejectBtn.setTextSize(15.5f);rejectBtn.setSingleLine(true);
         bottomRing.addView(rejectBtn,new LinearLayout.LayoutParams(0,-2,1));gap(bottomRing,10);
-        answerSelf=button(null,"我自己接听",Tone.GO,()->{});
+        answerSelf=button(null,"I'll answer",Tone.GO,()->{});
         bindAction(answerSelf,"self");
         answerSelf.setMinHeight(dp(50));answerSelf.setTextSize(15.5f);answerSelf.setSingleLine(true);
         bottomRing.addView(answerSelf,new LinearLayout.LayoutParams(0,-2,1));
@@ -125,7 +125,7 @@ public final class MainActivity extends Screen {
         mic=button(null,"",Tone.NEUTRAL,()->{if(PhoneService.current!=null)PhoneService.current.toggleMicMute();});
         mic.setTextSize(13.5f);mic.setMaxLines(2);
         actionRow.addView(mic,new LinearLayout.LayoutParams(0,-2,1.45f));gap(actionRow,10);
-        take=button(null,"本人接手",Tone.PRIMARY,()->{});
+        take=button(null,"Take over",Tone.PRIMARY,()->{});
         bindAction(take,"take");
         take.setMinHeight(dp(54));take.setTextSize(16);
         actionRow.addView(take,new LinearLayout.LayoutParams(0,-2,1));
@@ -141,11 +141,11 @@ public final class MainActivity extends Screen {
         PhoneService service=PhoneService.current;
         String words=guideText.getText().toString();
         if(words.isBlank()){guideText.requestFocus();return;}
-        if(service==null || !service.guide(words))message(service==null?"暂时无法发送，接线员恢复对话后可再试":service.guideFailure());
+        if(service==null || !service.guide(words))message(service==null?"Can't send right now. Try again when the assistant resumes":service.guideFailure());
     }
 
     private void buildOverview(){
-        LinearLayout box=section("值守状态");
+        LinearLayout box=section("Status");
         Flow pills=flow(box,8,8);
         audioPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(audioPill);
         contactsPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(contactsPill);
@@ -153,29 +153,29 @@ public final class MainActivity extends Screen {
         overlayPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(overlayPill);
         lineStatus=note(box,"");lineStatus.setPadding(0,dp(10),0,0);
         permissionBox=column();box.addView(permissionBox,wide());
-        grant=button(permissionBox,"授权电话音频",Tone.WARN,LineAccess::request);
-        contacts=button(permissionBox,"授权读取通讯录",Tone.WARN,()->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},42));
-        lineRegion=button(permissionBox,"授权识别来电 SIM 地区",Tone.WARN,()->requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},43));
-        keyButton=button(permissionBox,"填写引擎密钥",Tone.WARN,()->startActivity(new Intent(this,SettingsActivity.class)));
-        overlayGrant=button(permissionBox,"开启通话悬浮窗",Tone.WARN,this::openOverlaySettings);
+        grant=button(permissionBox,"Allow phone audio",Tone.WARN,LineAccess::request);
+        contacts=button(permissionBox,"Allow contacts access",Tone.WARN,()->requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},42));
+        lineRegion=button(permissionBox,"Allow caller SIM region detection",Tone.WARN,()->requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},43));
+        keyButton=button(permissionBox,"Enter engine key",Tone.WARN,()->startActivity(new Intent(this,SettingsActivity.class)));
+        overlayGrant=button(permissionBox,"Turn on call overlay",Tone.WARN,this::openOverlaySettings);
         LinearLayout quickTools=row(box);((LinearLayout.LayoutParams)quickTools.getLayoutParams()).topMargin=dp(10);
-        Button oneTap=small(null,"⚡ 一键配齐防杀与悬浮窗",Tone.TONAL,()->{
-            setupNotice="正在通过 Shizuku / Root 自动配置系统权限…";
+        Button oneTap=small(null,"⚡ Set up battery allowlist and overlay",Tone.TONAL,()->{
+            setupNotice="Configuring system permissions through Shizuku / root…";
             lineStatus.setText(setupNotice);
             LineAccess.oneTapSetup(this,msg->{setupNotice=msg;render();});
         });
         quickTools.addView(oneTap,weight(1));gap(quickTools,8);
-        Button diag=small(null,"机型线路自检",Tone.OUTLINE,()->LineAccess.runDiagnostics(info->{
-            if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("外版机型与线路自检").setMessage(info).setPositiveButton("确定",null).show();
+        Button diag=small(null,"Line self-test",Tone.OUTLINE,()->LineAccess.runDiagnostics(info->{
+            if(!isDestroyed())new android.app.AlertDialog.Builder(this).setTitle("Device and line self-test").setMessage(info).setPositiveButton("OK",null).show();
         }));
         quickTools.addView(diag,new LinearLayout.LayoutParams(-2,-2));
         divider(box);
         TextView[] sub=new TextView[1];
-        auto=switchRow(box,"陌生来电自动代接","",sub);autoSubtitle=sub[0];
+        auto=switchRow(box,"Auto-answer unknown callers","",sub);autoSubtitle=sub[0];
         auto.setOnCheckedChangeListener((v,yes)->{
             if(drawing)return;
             if(yes && (!ContactsHelper.allowed(this) || !config.hasCredentials(config.engine()) || LineAccess.line==null)){
-                message("请先授予通讯录和电话音频权限，并填写所选引擎的凭证");render();return;
+                message("Allow contacts and phone audio, and enter the key for the selected engine first");render();return;
             }
             config.auto(yes);
             if(yes && PhoneService.current!=null)PhoneService.current.reevaluateAutoAnswer();
@@ -184,16 +184,16 @@ public final class MainActivity extends Screen {
         divider(box);
         LinearLayout armRow=row(box);
         LinearLayout armText=column();
-        armText.addView(text("线路回放测试",14.5f,INK,true),wide());
-        TextView armSub=text("下一通陌生来电接起后回放你的声音",12.5f,MUTED,false);armSub.setPadding(0,dp(4),0,0);armText.addView(armSub,wide());
+        armText.addView(text("Audio playback test",14.5f,INK,true),wide());
+        TextView armSub=text("The next unknown call is answered and plays your voice back",12.5f,MUTED,false);armSub.setPadding(0,dp(4),0,0);armText.addView(armSub,wide());
         armRow.addView(armText,weight(1));gap(armRow,10);
-        arm=small(armRow,"测试回放",Tone.OUTLINE,()->{
+        arm=small(armRow,"Test playback",Tone.OUTLINE,()->{
             boolean enable=!PhoneService.armed();PhoneService.arm(enable);
             LineAccess.main.removeCallbacks(expiry);
             if(enable)LineAccess.main.postDelayed(expiry,120050);
             render();
         });
-        armNote=text("接下来两分钟内的第一通陌生来电可自动接起。听到提示音后说一句话，停顿后会听到回放。",13,AMBER,false);
+        armNote=text("The first unknown call in the next two minutes can be answered automatically. After the tone, say a sentence and pause to hear it played back.",13,AMBER,false);
         armNote.setBackground(round(AMBER_SOFT,12,0));armNote.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout.LayoutParams alp=wide();alp.topMargin=dp(10);box.addView(armNote,alp);armNote.setVisibility(View.GONE);
     }
@@ -203,13 +203,13 @@ public final class MainActivity extends Screen {
         try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,pkg));}
         catch(RuntimeException e){
             try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,pkg));}
-            catch(RuntimeException again){message("请在系统设置的应用管理中为「来电代接」开启悬浮窗权限");}
+            catch(RuntimeException again){message("Allow Phone Receptionist to display over other apps in system settings");}
         }
     }
 
     private void buildHistory(){
         LinearLayout head=row(body);head.setPadding(dp(4),dp(22),dp(4),dp(2));
-        head.addView(text("接听记录",17,INK,true));
+        head.addView(text("Call history",17,INK,true));
         history=column();body.addView(history,wide());
     }
 
@@ -232,27 +232,27 @@ public final class MainActivity extends Screen {
         boolean keyed=config.hasCredentials(engine);
         String name=Config.providerDisplayName(engine);
         engineBadge.setText(name+" · "+config.model(engine));
-        restyle(audioPill,lineReady?"● 电话音频 · 就绪":"● 电话音频 · 未就绪",lineReady?GREEN:AMBER,lineReady?GREEN_SOFT:AMBER_SOFT);
-        restyle(contactsPill,permitted?"● 通讯录 · 已授权":"● 通讯录 · 未授权",permitted?GREEN:AMBER,permitted?GREEN_SOFT:AMBER_SOFT);
-        restyle(keyPill,"● "+name+" · "+(keyed?"已保存":"待填写"),keyed?GREEN:AMBER,keyed?GREEN_SOFT:AMBER_SOFT);
+        restyle(audioPill,lineReady?"● Phone audio · ready":"● Phone audio · not ready",lineReady?GREEN:AMBER,lineReady?GREEN_SOFT:AMBER_SOFT);
+        restyle(contactsPill,permitted?"● Contacts · allowed":"● Contacts · not allowed",permitted?GREEN:AMBER,permitted?GREEN_SOFT:AMBER_SOFT);
+        restyle(keyPill,"● "+name+" · "+(keyed?"saved":"missing"),keyed?GREEN:AMBER,keyed?GREEN_SOFT:AMBER_SOFT);
         String baseStatus=setupNotice.isEmpty()?LineAccess.status:(LineAccess.status+" · "+setupNotice);
-        lineStatus.setText(baseStatus+(permitted?"":" · 未授通讯录时仅可手动代接"));
+        lineStatus.setText(baseStatus+(permitted?"":" · without contacts access you can only hand calls over manually"));
         lineStatus.setTextColor(lineReady?MUTED:AMBER);
         grant.setVisibility(lineReady?View.GONE:View.VISIBLE);
         contacts.setVisibility(permitted?View.GONE:View.VISIBLE);
         lineRegion.setVisibility(simRegion?View.GONE:View.VISIBLE);
         keyButton.setVisibility(keyed?View.GONE:View.VISIBLE);
         boolean overlay=CallOverlay.allowed(this);
-        restyle(overlayPill,overlay?"● 通话悬浮窗 · 已开启":"● 通话悬浮窗 · 未开启",overlay?GREEN:AMBER,overlay?GREEN_SOFT:AMBER_SOFT);
+        restyle(overlayPill,overlay?"● Call overlay · on":"● Call overlay · off",overlay?GREEN:AMBER,overlay?GREEN_SOFT:AMBER_SOFT);
         overlayGrant.setVisibility(overlay?View.GONE:View.VISIBLE);
         permissionBox.setVisibility(lineReady && permitted && simRegion && keyed && overlay?View.GONE:View.VISIBLE);
-        autoSubtitle.setText("响 "+config.ringDelaySec()+" 秒后自动接起 · 通讯录熟人不抢接");
+        autoSubtitle.setText("Answers after "+config.ringDelaySec()+" seconds of ringing · saved contacts are never picked up");
         auto.setChecked(permitted && config.auto());
 
         boolean armed=PhoneService.armed();
         arm.setEnabled(permitted && lineReady);
         if(armShown==null || armShown!=armed){
-            armShown=armed;arm.setText(armed?"取消回放测试":"测试回放");paint(arm,armed?Tone.WARN_SOLID:Tone.OUTLINE);
+            armShown=armed;arm.setText(armed?"Cancel playback test":"Test playback");paint(arm,armed?Tone.WARN_SOLID:Tone.OUTLINE);
         }
         armNote.setVisibility(armed?View.VISIBLE:View.GONE);
 
@@ -283,13 +283,13 @@ public final class MainActivity extends Screen {
             if(!state.equals(callState)){
                 callState=state;
                 switch(state){
-                    case "ring" -> {restyle(callBadge,"● 来电响铃中",AMBER,AMBER_SOFT);callCard.setBackground(round(CARD,20,0xFFFCD34D));}
-                    case "talk" -> {restyle(callBadge,"● 接线员通话中",GREEN,GREEN_SOFT);callCard.setBackground(round(CARD,20,0xFF86EFAC));}
-                    case "connect","live" -> {restyle(callBadge,"● 正在处理来电",TEAL,TEAL_SOFT);callCard.setBackground(round(CARD,20,0xFF5EEAD4));}
-                    default -> {restyle(callBadge,"上一通代接",SLATE,SLATE_SOFT);callCard.setBackground(round(CARD,20,LINE));}
+                    case "ring" -> {restyle(callBadge,"● Incoming call",AMBER,AMBER_SOFT);callCard.setBackground(round(CARD,20,0xFFFCD34D));}
+                    case "talk" -> {restyle(callBadge,"● Assistant on the call",GREEN,GREEN_SOFT);callCard.setBackground(round(CARD,20,0xFF86EFAC));}
+                    case "connect","live" -> {restyle(callBadge,"● Handling call",TEAL,TEAL_SOFT);callCard.setBackground(round(CARD,20,0xFF5EEAD4));}
+                    default -> {restyle(callBadge,"Last handled call",SLATE,SLATE_SOFT);callCard.setBackground(round(CARD,20,LINE));}
                 }
             }
-            callText.setText(phase.isEmpty()?"通话处理中":phase);
+            callText.setText(phase.isEmpty()?"Handling call":phase);
             callText.setTextColor("ended".equals(state)?BODY:INK);
         }
         ringRow.setVisibility(ringing && !running?View.VISIBLE:View.GONE);
@@ -302,13 +302,13 @@ public final class MainActivity extends Screen {
         actionRow.setVisibility(coachingVisible || running?View.VISIBLE:View.GONE);
         boolean waiting=service!=null && service.guidePending();
         mic.setEnabled(micEnabled);sendGuide.setEnabled(available && !waiting);
-        sendGuide.setText(waiting?"发送中":"发送");
+        sendGuide.setText(waiting?"Sending":"Send");
         chips.render(callId,service==null?QuickChips.DEFAULTS:service.quickChips(),available && !waiting);
         if(micVisible){
             boolean open=!service.isMicMuted();
             if(micOpen==null || micOpen!=open){
                 micOpen=open;
-                mic.setText(open?"🎙 已开麦插话":"🔇 物理麦：已静音");
+                mic.setText(open?"🎙 Mic on, you can speak":"🔇 Mic muted");
                 paint(mic,open?Tone.WARN_SOLID:Tone.NEUTRAL);
             }
         }else micOpen=null;
@@ -337,8 +337,8 @@ public final class MainActivity extends Screen {
             TextView icon=text("☎",30,TEAL,false);icon.setGravity(Gravity.CENTER);
             icon.setBackground(round(TEAL_WASH,999,0));
             empty.addView(icon,new LinearLayout.LayoutParams(dp(60),dp(60)));
-            TextView t=text("暂无代接记录",16,INK,true);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(14),0,0);empty.addView(t,wide());
-            TextView s=text("陌生来电代接后会在此留存摘要与字幕",13.5f,MUTED,false);s.setGravity(Gravity.CENTER);s.setPadding(0,dp(6),0,0);
+            TextView t=text("No calls yet",16,INK,true);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(14),0,0);empty.addView(t,wide());
+            TextView s=text("Summaries and captions of handled calls appear here",13.5f,MUTED,false);s.setGravity(Gravity.CENTER);s.setPadding(0,dp(6),0,0);
             empty.addView(s,wide());
             return;
         }
@@ -348,10 +348,10 @@ public final class MainActivity extends Screen {
             item.setPadding(dp(16),dp(14),dp(16),dp(15));
             LinearLayout.LayoutParams lp=wide();lp.topMargin=dp(10);history.addView(item,lp);
             LinearLayout first=row(item);
-            String category=e.category().isBlank()?"来电代接":e.category();
+            String category=e.category().isBlank()?"Phone Receptionist":e.category();
             int[] colors=categoryColors(category);
-            badge(first,category,colors[0],colors[1]);
-            if(e.callback()){gap(first,6);badge(first,"需回电",Color.WHITE,AMBER);}
+            badge(first,SocketVoiceEngine.categoryLabel(category),colors[0],colors[1]);
+            if(e.callback()){gap(first,6);badge(first,"Call back",Color.WHITE,AMBER);}
             gap(first,10);
             TextView number=text(e.displayNumber(),16,INK,true);number.setSingleLine(true);number.setEllipsize(TextUtils.TruncateAt.END);
             first.addView(number,weight(1));gap(first,8);
@@ -367,10 +367,10 @@ public final class MainActivity extends Screen {
         Date date=new Date(time);
         if(now.get(Calendar.YEAR)==then.get(Calendar.YEAR)){
             int days=now.get(Calendar.DAY_OF_YEAR)-then.get(Calendar.DAY_OF_YEAR);
-            if(days==0)return new SimpleDateFormat("HH:mm",Locale.getDefault()).format(date);
-            if(days==1)return "昨天 "+new SimpleDateFormat("HH:mm",Locale.getDefault()).format(date);
-            return new SimpleDateFormat("M月d日 HH:mm",Locale.getDefault()).format(date);
+            if(days==0)return new SimpleDateFormat("HH:mm",Locale.US).format(date);
+            if(days==1)return "Yesterday "+new SimpleDateFormat("HH:mm",Locale.US).format(date);
+            return new SimpleDateFormat("MMM d, HH:mm",Locale.US).format(date);
         }
-        return new SimpleDateFormat("yyyy/M/d",Locale.getDefault()).format(date);
+        return new SimpleDateFormat("yyyy/M/d",Locale.US).format(date);
     }
 }

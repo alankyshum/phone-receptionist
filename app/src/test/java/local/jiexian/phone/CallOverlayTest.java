@@ -76,9 +76,9 @@ public class CallOverlayTest {
     }
 
     @Test public void reusedCaptionBubblesFollowTheWidthCapOfTheirRole(){
-        assertTrue(Screen.Ui.hasMaxWidth("来电"));
-        assertTrue(Screen.Ui.hasMaxWidth("代接"));
-        assertFalse(Screen.Ui.hasMaxWidth("机主指导"));
+        assertTrue(Screen.Ui.hasMaxWidth("Caller"));
+        assertTrue(Screen.Ui.hasMaxWidth("Assistant"));
+        assertFalse(Screen.Ui.hasMaxWidth("You"));
         assertFalse(Screen.Ui.hasMaxWidth(""));
     }
 

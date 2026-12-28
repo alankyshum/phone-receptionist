@@ -59,7 +59,7 @@ public class CallStartupTest {
         promote(next,false);next.ready();
         assertEquals(List.of("open 4000","close","open 4000","answer","greet"),events);
         for(var changed:List.of(new VoiceEngine.CallSettings(selection,"cipher","规则二","请讲","陌生"),
-                new VoiceEngine.CallSettings(selection,"cipher","规则二","你好","熟人"),
+                new VoiceEngine.CallSettings(selection,"cipher","规则二","你好","contact"),
                 new VoiceEngine.CallSettings(selection,"new cipher","规则二","你好","陌生"),
                 new VoiceEngine.CallSettings(new VoiceEngine.Selection(Config.GEMINI,"live","Kore"),"cipher","规则二","你好","陌生"))){
             assertNotSame(next,prepare(next,changed));

@@ -42,11 +42,11 @@ class GeminiLiveEngine extends SocketVoiceEngine {
             }
             send(request);
         }
-        catch(JSONException e){fail("无法配置 Gemini Live");}
+        catch(JSONException e){fail("Could not configure Gemini Live");}
     });}
     public void speak(String instruction){
         try{turnOpen=send(clientTurn(instruction));}
-        catch(JSONException e){fail("无法发送开场请求");}
+        catch(JSONException e){fail("Could not send the opening request");}
     }
     private static JSONObject clientTurn(String instruction)throws JSONException{
         return obj("clientContent",obj("turns",new JSONArray().put(obj("role","user","parts",
@@ -54,14 +54,14 @@ class GeminiLiveEngine extends SocketVoiceEngine {
     }
     @Override public synchronized boolean promptSilence(int attempt){
         if(!ready || closed || ending || possibleTurn())return false;
-        try{turnOpen=send(clientTurn(silencePrompt(attempt)));silenceTurn=turnOpen;return turnOpen;}
+        try{turnOpen=send(clientTurn(silencePrompt(attempt,language())));silenceTurn=turnOpen;return turnOpen;}
         catch(JSONException e){return false;}
     }
     public synchronized boolean guide(String text){
-        try{if(!send(clientTurn(guidePrompt(text))))return false;}
+        try{if(!send(clientTurn(guidePrompt(text,language()))))return false;}
         catch(JSONException e){return false;}
         ignoreOldFinish=possibleTurn();turnOpen=true;resumeConversation();
-        segments.add(new Segment("机主指导",new StringBuilder(text)));publishCaptions();return true;
+        segments.add(new Segment("You",new StringBuilder(text)));publishCaptions();return true;
     }
     public synchronized void input(byte[] pcm,int count){
         if(closed)return;
@@ -73,7 +73,7 @@ class GeminiLiveEngine extends SocketVoiceEngine {
             long time=now();
             if(sent && callerVoice.feed(time,pcm,count))localVoiceUntil=time+1500;
         }
-        catch(JSONException e){main.post(()->fail("无法发送通话音频"));}
+        catch(JSONException e){main.post(()->fail("Could not send call audio"));}
     }
     private void play(JSONObject inline)throws Exception{
         String mime=inline.optString("mimeType");
@@ -93,7 +93,7 @@ class GeminiLiveEngine extends SocketVoiceEngine {
             // An explicit final fragment can arrive late. Unfinished text after a reply starts a new utterance.
             if(!part.isEmpty()){
                 if(caller==null || (callerBoundary && !finished)){
-                    caller=new Segment("来电",new StringBuilder());segments.add(caller);
+                    caller=new Segment("Caller",new StringBuilder());segments.add(caller);
                 }
                 if(!part.isBlank())events.transcriptActivity(true);
                 caller.text.append(part);lastCaller=caller.text.toString();
@@ -107,7 +107,7 @@ class GeminiLiveEngine extends SocketVoiceEngine {
         }
         if(outputText){
             if(!out.optString("text").isBlank())events.transcriptActivity(false);
-            if(agent==null){agent=new Segment("代接",new StringBuilder());segments.add(agent);}
+            if(agent==null){agent=new Segment("Assistant",new StringBuilder());segments.add(agent);}
             agent.text.append(out.optString("text"));
         }
         if(out!=null && out.optBoolean("finished"))agent=null;
@@ -118,7 +118,7 @@ class GeminiLiveEngine extends SocketVoiceEngine {
     }
     private void publishCaptions(){
         StringBuilder all=new StringBuilder();
-        for(Segment s:segments)if(s.text.length()>0)all.append(s.speaker).append("　").append(s.text).append('\n');
+        for(Segment s:segments)if(s.text.length()>0)all.append(s.speaker).append("\u3000").append(s.text).append('\n');
         events.captions(all.toString().stripTrailing(),lastCaller);
     }
     JSONObject toolResponse(JSONArray calls)throws JSONException{
@@ -127,18 +127,18 @@ class GeminiLiveEngine extends SocketVoiceEngine {
             JSONObject call=calls.getJSONObject(i);
             String name=call.getString("name"), id=call.getString("id");
             if(ignoreOldFinish && name.equals("finish_call")){
-                replies.put(obj("name",name,"id",id,"response",obj("result","机主已补充指导，旧回合挂断已取消")));
+                replies.put(obj("name",name,"id",id,"response",obj("result","The owner added guidance, so the earlier hang-up was cancelled")));
                 continue;
             }
             boolean valid=dispatch(id,name,call.optJSONObject("args"));
-            replies.put(obj("name",name,"id",id,"response",obj("result",valid?"已执行":TOOL_NOT_APPLIED)));
+            replies.put(obj("name",name,"id",id,"response",obj("result",toolResult(valid))));
         }
         return obj("toolResponse",obj("functionResponses",replies));
     }
     @Override void handle(JSONObject event)throws Exception{
         if(event.has("setupComplete"))connected();
-        if(event.has("error")){fail("Gemini Live 拒绝了会话请求");return;}
-        if(event.has("goAway")){fail("Gemini Live 会话即将结束");return;}
+        if(event.has("error")){fail("Gemini Live rejected the session request");return;}
+        if(event.has("goAway")){fail("Gemini Live session is about to end");return;}
         JSONObject cancellation=event.optJSONObject("toolCallCancellation");
         if(cancellation!=null){
             JSONArray ids=cancellation.getJSONArray("ids");

@@ -27,19 +27,22 @@ final class Config {
     static final String[] REALTIME_VOICES={"marin","cedar","ash","ballad","coral","sage","verse","alloy","echo","shimmer"};
     static final String[] LIVE_11_VOICES={"marin","cedar","stone","pearl","willow","vesper","quartz","ripple","beacon","halo",
             "gleam","meridian","tempo","coral","sage","ash","ballad","verse","alloy","echo","shimmer"};
-    static final String[] VOICES={"bailin","tanyang","marin","cedar","stone","pearl","willow","vesper","quartz","ripple","beacon","halo",
-            "gleam","meridian","tempo","senda","lino","yaz","orkun","sandeul","aabha","yomna","nader",
+    static final String[] VOICES={"marin","cedar","stone","pearl","willow","vesper","quartz","ripple","beacon","halo",
+            "gleam","meridian","tempo","senda","lino","yaz","orkun","sandeul","aabha","yomna","nader","bailin","tanyang",
             "coral","sage","ash","ballad","verse","alloy","echo","shimmer"};
     static final String OPENAI="openai", GEMINI="gemini", DEEPSEEK="deepseek", QWEN="qwen", DOUBAO="doubao", MIMO="mimo";
-    static final String DEFAULT_GREETING="喂你好，请问有什么事？";
+    static final String DEFAULT_GREETING="Hi, this is an AI assistant answering for {name}. Who's calling, and what is it about?";
+    static final String DEFAULT_GREETING_CANTONESE="喂，你好，我係幫{name}接電話嘅AI助理。請問你係邊位，有咩事呢？";
+    static final int[] CALL_LIMIT_MINUTES={3,5,10};
+    static final int DEFAULT_CALL_LIMIT_MINUTES=10;
     static final String[] GEMINI_VOICES={"Aoede","Puck","Charon","Kore","Fenrir","Leda","Zephyr"};
     static final String[] QWEN_VOICES={"Cherry","Serena","Ethan","Chelsie","Tina"};
     static final String[] DOUBAO_VOICES={"zh_female_vv_jupiter_bigtts","zh_female_xiaohe_jupiter_bigtts",
             "zh_male_yunzhou_jupiter_bigtts","zh_male_xiaotian_jupiter_bigtts"};
-    static final String[] MIMO_VOICES={"mimo_default","default_zh","Chloe","default_en"};
-    static final String RULE_PRESET_DAILY="像替家人朋友顺手接个电话，语气自然放松。快递外卖直接说「放门口就行」或「放驿站吧」，记下位置或取件码后按「配送」挂断。推销、贷款、办卡、保险、AI自动外呼或只盘问「是不是本人」的陌生来电，听清性质立刻挂断（类别骚扰或催收），不要寒暄。熟人正事记下来意并问要不要回电。";
-    static final String RULE_PRESET_STRICT="防骚扰优先。凡是推销、贷款授信、信用卡分期、保险理财、房产装修、教育培训、运营商营销、AI外呼或开场不报家门只核实姓名的，第一时间调用 finish_call 挂断，绝不核实任何个人身份或欠款。仅快递外卖确认放置点，熟人正事简短记录转告。";
-    static final String RULE_PRESET_BUSINESS="语气温和礼貌、言简意赅。告诉对方机主当前正在开会或不便接听，请对方留下姓名、单位、来意及是否需要回电，记录清楚后礼貌道别并按「熟人」或「其他」挂断。明显营销广告或按键群呼仍直接礼貌拒绝并挂断。";
+    static final String[] MIMO_VOICES={"default_en","Chloe","mimo_default","default_zh"};
+    static final String RULE_PRESET_DAILY="Answer like a friend picking up for someone, relaxed and natural. For deliveries say to leave it at the front door or in the parcel locker, note the location or pickup code, then end as delivery. For sales, loans, cards, insurance, robocalls and scams, end the call as soon as it is clear (category spam, or collection for debt collectors), without small talk. For people with real business, take their name, company, reason and callback number.";
+    static final String RULE_PRESET_STRICT="Block spam first. For any clear sales pitch, loan or card offer, insurance or investment pitch, home improvement, course, carrier marketing, robocall or scam, call finish_call to hang up right away and never confirm any personal or account detail. Only confirm where deliveries should go. Briefly record real business and pass it on.";
+    static final String RULE_PRESET_BUSINESS="Be polite and concise. Say the owner is not available, and ask for the caller's name, company, reason and callback number. After recording them, say a polite goodbye and end as contact or other. Politely decline and end obvious advertising or press-a-number calls.";
     final SharedPreferences prefs;
     final Context app;
     private boolean modelsChecked;
@@ -74,7 +77,7 @@ final class Config {
     String defaultRules() {
         try (InputStream in = app.getAssets().open("rules.txt")) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
-        } catch (IOException e) { throw new IllegalStateException("无法读取接听规则", e); }
+        } catch (IOException e) { throw new IllegalStateException("Could not read the answering rules", e); }
     }
     String rules() {
         return migratedRules(prefs.getString("rules",null),this::defaultRules);
@@ -91,14 +94,33 @@ final class Config {
         return saved;
     }
     String engine(){return prefs.getString("engine",OPENAI);}
+    /** Rejects only wording that claims to be the owner; saying it is an AI is fine. */
     static boolean validGreeting(String message){
-        String compact=java.text.Normalizer.normalize(message,java.text.Normalizer.Form.NFKC)
-                .toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]","");
-        return !compact.isEmpty() && !compact.matches(".*((?<![a-z])ai(?![a-z])|人工智能|合成的?[语語]音|[机機]器人|[自]动(语音|接听)|自動(語音|接聽)|[机機]主本人|我(就|正)?是(这部手机的?|這部手機的?)?([机機]主|本人)|[机機]主(就)?是我).*");
+        String normal=java.text.Normalizer.normalize(message,java.text.Normalizer.Form.NFKC).toLowerCase(java.util.Locale.ROOT).replace('\u2019','\'');
+        String compact=normal.replaceAll("[^\\p{L}\\p{N}]","");
+        return !compact.isEmpty()
+                && !normal.matches("(?s).*\\b(i am|i'm|this is) the (owner|person you('re| are)? call(ed|ing)).*")
+                && !compact.matches(".*([机機]主本人|我(就|正)?(是|係)(这部手机的?|這部手機的?)?([机機]主|本人)|[机機]主(就)?是我).*");
     }
-    String greeting(){
-        String saved=prefs.getString("greeting",DEFAULT_GREETING);
-        return validGreeting(saved)?saved:DEFAULT_GREETING;
+    String ownerName(){return prefs.getString("ownerName","").trim();}
+    static String greetingKey(CallLanguage language){return language==CallLanguage.CANTONESE?"greetingCantonese":"greeting";}
+    static String defaultGreeting(CallLanguage language){return language==CallLanguage.CANTONESE?DEFAULT_GREETING_CANTONESE:DEFAULT_GREETING;}
+    /** The saved greeting with {name} still in it. */
+    String greetingTemplate(CallLanguage language){
+        String saved=prefs.getString(greetingKey(language),defaultGreeting(language));
+        return validGreeting(saved)?saved:defaultGreeting(language);
+    }
+    static String render(String template,String name,CallLanguage language){
+        String clean=name==null?"":name.trim();
+        if(!clean.isEmpty())return template.replace("{name}",clean);
+        if(language==CallLanguage.CANTONESE)return template.replace("幫{name}接電話","幫手接電話").replace("{name}","機主");
+        return template.replace("answering for {name}","answering the phone").replace("{name}","the person you called");
+    }
+    String greeting(CallLanguage language){return render(greetingTemplate(language),ownerName(),language);}
+    int maxCallMinutes(){
+        int saved=prefs.getInt("maxCallMinutes",DEFAULT_CALL_LIMIT_MINUTES);
+        for(int allowed:CALL_LIMIT_MINUTES)if(allowed==saved)return saved;
+        return DEFAULT_CALL_LIMIT_MINUTES;
     }
     int ringDelaySec(){return Math.max(2,Math.min(15,prefs.getInt("ringDelay",5)));}
     static String field(String provider,String name){return OPENAI.equals(provider)?name:provider+"."+name;}
@@ -171,7 +193,7 @@ final class Config {
         return REALTIME_VOICES;
     }
     static String defaultVoiceFor(String provider,String model){
-        if(OPENAI.equals(provider))return supportsLive12Features(model)?"bailin":"marin";
+        if(OPENAI.equals(provider))return "marin";
         return voices(provider)[0];
     }
     static String compatibleVoice(String provider,String model,String requestedVoice){
@@ -239,9 +261,9 @@ final class Config {
     }
     static String providerDisplayName(String provider){
         return switch(provider){
-            case QWEN -> "阿里云百炼";
-            case DOUBAO -> "字节豆包";
-            case MIMO -> "小米 MiMo";
+            case QWEN -> "Alibaba Cloud Model Studio";
+            case DOUBAO -> "ByteDance Doubao";
+            case MIMO -> "Xiaomi MiMo";
             case GEMINI -> "Gemini Live";
             case DEEPSEEK -> "DeepSeek";
             default -> "OpenAI";
@@ -289,7 +311,7 @@ final class Config {
         ks.load(null);
         SecretKey k = (SecretKey) ks.getKey("jiexian-"+provider, null);
         if (k != null) return k;
-        if (!create) throw new GeneralSecurityException("请重新填写 API Key");
+        if (!create) throw new GeneralSecurityException("Please enter the API key again");
         KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
         generator.init(new KeyGenParameterSpec.Builder("jiexian-"+provider, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());

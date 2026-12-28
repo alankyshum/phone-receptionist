@@ -12,7 +12,7 @@ final class LineAccess {
     static final Handler main=new Handler(Looper.getMainLooper());
     private static final ArrayList<Listener> listeners=new ArrayList<>();
     static volatile ILineAudio line;
-    static String status="正在检查 Shizuku";
+    static String status="Checking Shizuku";
     private static boolean initialized;
     private static ServiceConnection connection;
     private static IBinder server;
@@ -50,15 +50,15 @@ final class LineAccess {
         initialized=true;app=context.getApplicationContext();
         Shizuku.addBinderReceivedListenerSticky(()->main.post(()->{
             IBinder now=Shizuku.getBinder();
-            if(server!=null && now!=server)lost("Shizuku 已重新连接");
+            if(server!=null && now!=server)lost("Shizuku reconnected");
             server=now;connect();
         }));
-        Shizuku.addBinderDeadListener(()->main.post(()->{if(!Shizuku.pingBinder())lost("Shizuku 已停止，请重新启动");}));
+        Shizuku.addBinderDeadListener(()->main.post(()->{if(!Shizuku.pingBinder())lost("Shizuku stopped. Please restart it");}));
         Shizuku.addRequestPermissionResultListener((request,grant)->main.post(LineAccess::connect));
-        if(Shizuku.getBinder()==null)status="请先在 Shizuku 中启动无线调试服务";
+        if(Shizuku.getBinder()==null)status="Start the wireless debugging service in Shizuku first";
     }
     static void request() {
-        if(!Shizuku.pingBinder()){status="请先打开 Shizuku 并启动服务";refresh();return;}
+        if(!Shizuku.pingBinder()){status="Open Shizuku and start the service first";refresh();return;}
         if(!granted()){Shizuku.requestPermission(61);return;}
         connect();
     }
@@ -80,7 +80,7 @@ final class LineAccess {
     }
     static void connect() {
         if(connection!=null)return;
-        if(!granted()){lost(Shizuku.pingBinder()?"需要授权电话音频":"请先启动 Shizuku");return;}
+        if(!granted()){lost(Shizuku.pingBinder()?"Phone audio permission needed":"Start Shizuku first");return;}
         state.advance(null);
         connection=new ServiceConnection(){
             public void onServiceConnected(ComponentName name,IBinder binder){
@@ -88,22 +88,22 @@ final class LineAccess {
                 unlinkDeath();
                 long ticket=state.advance(binder);
                 line=null;
-                if(binder==null || !binder.isBinderAlive()){lost("电话音频服务未启动");return;}
+                if(binder==null || !binder.isBinderAlive()){lost("Phone audio service not started");return;}
                 refresh();
                 ILineAudio helper=ILineAudio.Stub.asInterface(binder);
                 death=()->main.post(()->{
-                    if(state.current(ticket,binder))lost("电话音频服务已断开");
+                    if(state.current(ticket,binder))lost("Phone audio service disconnected");
                 });
-                try{binder.linkToDeath(death,0);}catch(RemoteException dead){death=null;lost("电话音频服务已断开");return;}
+                try{binder.linkToDeath(death,0);}catch(RemoteException dead){death=null;lost("Phone audio service disconnected");return;}
                 new Thread(()->{
                     String result;
                     boolean usable=false;
                     try{
                         String error=telecomAllowed()?"":helper.grantCallAccess();
                         boolean busyCall=PhoneService.hasActiveCall();
-                        result=error.isEmpty()?(busyCall?"电话音频服务已就绪":helper.capability()):error;
-                        usable=error.isEmpty() && telecomAllowed() && !result.startsWith("未");
-                    }catch(RemoteException | RuntimeException e){result="电话音频服务连接失败";}
+                        result=error.isEmpty()?(busyCall?"Phone audio service ready":helper.capability()):error;
+                        usable=error.isEmpty() && telecomAllowed() && !result.startsWith("Unavailable");
+                    }catch(RemoteException | RuntimeException e){result="Phone audio service connection failed";}
                     final String message=result;
                     final boolean allowed=usable;
                     main.post(()->{
@@ -114,24 +114,24 @@ final class LineAccess {
                 },"line-permission").start();
             }
             public void onServiceDisconnected(ComponentName name){
-                if(connection==this)lost("电话音频服务已断开");
+                if(connection==this)lost("Phone audio service disconnected");
             }
-            public void onBindingDied(ComponentName name){if(connection==this)lost("电话音频绑定已失效");}
-            public void onNullBinding(ComponentName name){if(connection==this)lost("电话音频服务未启动");}
+            public void onBindingDied(ComponentName name){if(connection==this)lost("Phone audio binding is no longer valid");}
+            public void onNullBinding(ComponentName name){if(connection==this)lost("Phone audio service not started");}
         };
-        status="正在连接电话音频";refresh();
+        status="Connecting phone audio";refresh();
         args=new Shizuku.UserServiceArgs(new ComponentName(app,AudioUserService.class))
                 .daemon(false).processNameSuffix("line").version(8);
         try{Shizuku.bindUserService(args,connection);}
-        catch(RuntimeException e){lost("未能启动电话音频服务");}
+        catch(RuntimeException e){lost("Could not start the phone audio service");}
     }
     static void oneTapSetup(Context context,java.util.function.Consumer<String> done){
         new Thread(()->{
             String msg;
             ILineAudio snapshot=line;
             if(snapshot!=null && snapshot.asBinder().isBinderAlive() && Shizuku.pingBinder()){
-                try{msg="Shizuku 自动配齐："+snapshot.setupSystemPermissions();}
-                catch(RemoteException | RuntimeException e){msg="Shizuku 授权失败，请重试";}
+                try{msg="Shizuku setup: "+snapshot.setupSystemPermissions();}
+                catch(RemoteException | RuntimeException e){msg="Shizuku permission failed. Please retry";}
             }else{
                 msg=runRootSetup();
             }
@@ -149,13 +149,13 @@ final class LineAccess {
                 +"for op in 10008 10017 10020 10021 10033; do cmd appops set "+pkg+" \"MIUIOP($op)\" allow 2>/dev/null || true; done";
     }
     private static String runRootSetup(){
-        String script=buildRootSetupScript("local.jiexian.phone");
+        String script=buildRootSetupScript(BuildConfig.APPLICATION_ID);
         try{
             java.lang.Process p=new ProcessBuilder("su","-c",script).redirectErrorStream(true).start();
-            if(!p.waitFor(6,java.util.concurrent.TimeUnit.SECONDS)){p.destroy();return "Root 执行超时";}
-            return p.exitValue()==0?"Root 自动配齐：权限与防杀白名单已写入":"请先打开 Shizuku 并启动无线调试服务，或授予 Root 权限";
+            if(!p.waitFor(6,java.util.concurrent.TimeUnit.SECONDS)){p.destroy();return "Root command timed out";}
+            return p.exitValue()==0?"Root setup: permissions and battery allowlist written":"Open Shizuku and start wireless debugging, or grant root first";
         }catch(Exception e){
-            return "请先打开 Shizuku 并启动无线调试服务，或授予 Root 权限";
+            return "Open Shizuku and start wireless debugging, or grant root first";
         }
     }
     static void runDiagnostics(java.util.function.Consumer<String> done){
@@ -164,14 +164,14 @@ final class LineAccess {
             ILineAudio snapshot=line;
             if(snapshot!=null && snapshot.asBinder().isBinderAlive() && Shizuku.pingBinder()){
                 try{info=snapshot.deviceDiagnostics();}
-                catch(RemoteException | RuntimeException e){info="无法读取线路诊断信息";}
+                catch(RemoteException | RuntimeException e){info="Could not read line diagnostics";}
             }else{
                 String soc=android.os.Build.VERSION.SDK_INT>=31 && android.os.Build.SOC_MODEL!=null
                         ?android.os.Build.SOC_MODEL:android.os.Build.HARDWARE;
-                info="机型："+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL
-                        +"\n系统：Android "+android.os.Build.VERSION.RELEASE+" (SDK "+android.os.Build.VERSION.SDK_INT+")"
-                        +"\n芯片平台："+soc
-                        +"\n提示：请先连接 Shizuku 以检测电话上行设备（TYPE_TELEPHONY）。";
+                info="Model: "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL
+                        +"\nSystem: Android "+android.os.Build.VERSION.RELEASE+" (SDK "+android.os.Build.VERSION.SDK_INT+")"
+                        +"\nChip platform: "+soc
+                        +"\nTip: connect Shizuku first to check the call uplink device (TYPE_TELEPHONY).";
             }
             final String out=info;
             main.post(()->done.accept(out));

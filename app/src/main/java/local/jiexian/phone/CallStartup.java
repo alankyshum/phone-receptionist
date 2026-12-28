@@ -35,11 +35,11 @@ final class CallStartup {
         return new CallStartup(settings,create);
     }
     private boolean refinePendingCaller(VoiceEngine.CallSettings next){
-        if(next==null || !"尚未确定".equals(settings.callerContext()))return false;
+        if(next==null || !"not yet determined".equals(settings.callerContext()))return false;
         boolean sameConfig=Objects.equals(settings.selection(),next.selection())
                 && Objects.equals(settings.encryptedKey(),next.encryptedKey())
                 && Objects.equals(settings.rules(),next.rules())
-                && Objects.equals(settings.greeting(),next.greeting())
+                && Objects.equals(settings.greeting(),next.greeting()) && settings.language()==next.language()
                 && Objects.equals(settings.baseUrl(),next.baseUrl())
                 && Objects.equals(settings.appId(),next.appId())
                 && Objects.equals(settings.resourceId(),next.resourceId())

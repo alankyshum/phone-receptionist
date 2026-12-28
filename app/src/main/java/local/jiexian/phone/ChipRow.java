@@ -40,7 +40,7 @@ final class ChipRow {
             var chip=next.get(i);
             var view=views.get(i);
             view.setText(chip.label());
-            view.setContentDescription("一键发送："+chip.label());
+            view.setContentDescription("Send: "+chip.label());
             view.setTag(new Choice(id,chip));
         }
     }

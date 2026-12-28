@@ -3,7 +3,11 @@ package local.jiexian.phone;
 interface VoiceEngine {
     record Selection(String provider,String model,String voice){}
     record CallSettings(Selection selection,String encryptedKey,String rules,String greeting,String callerContext,
-                        String baseUrl,String appId,String resourceId,String speechEagerness,boolean includeInputAudio){
+                        String baseUrl,String appId,String resourceId,String speechEagerness,boolean includeInputAudio,CallLanguage language){
+        CallSettings(Selection selection,String encryptedKey,String rules,String greeting,String callerContext,
+                     String baseUrl,String appId,String resourceId,String speechEagerness,boolean includeInputAudio){
+            this(selection,encryptedKey,rules,greeting,callerContext,baseUrl,appId,resourceId,speechEagerness,includeInputAudio,CallLanguage.ENGLISH);
+        }
         CallSettings(Selection selection,String encryptedKey,String rules,String greeting,String callerContext,
                      String baseUrl,String appId,String resourceId){
             this(selection,encryptedKey,rules,greeting,callerContext,baseUrl,appId,resourceId,Config.DEFAULT_SPEECH_EAGERNESS,true);
@@ -47,7 +51,7 @@ interface VoiceEngine {
     default String silenceCommand(){return "";}
     default boolean awaitingGuideAck(){return false;}
     default boolean silencePausedForGuide(){return awaitingGuideAck();}
-    default String guideFailure(){return "暂时无法发送，接线员恢复对话后可再试";}
+    default String guideFailure(){return "Can't send right now. Try again when the assistant resumes";}
     void input(byte[] pcm24k,int count);
     default void input(byte[] pcm24k,int count,boolean live){input(pcm24k,count);}
     default boolean finishingSpeech(){return false;}

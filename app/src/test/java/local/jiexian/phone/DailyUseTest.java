@@ -49,8 +49,8 @@ public class DailyUseTest {
         assertFalse(lookup.claimAutomatic(true,true,true,true));
     }
     @Test public void formalInformativeCallsNotifyAndSpamTestsAndUnansweredCallsStayQuiet(){
-        for(String silent:List.of("骚扰","催收"))assertFalse(ResultNotice.eligible(true,false,silent));
-        for(String category:List.of("配送","熟人","其他","")){
+        for(String silent:List.of("spam","collection"))assertFalse(ResultNotice.eligible(true,false,silent));
+        for(String category:List.of("delivery","contact","other","")){
             assertTrue(ResultNotice.eligible(true,false,category));
             assertFalse(ResultNotice.eligible(false,false,category));
             assertFalse(ResultNotice.eligible(true,true,category));
@@ -58,18 +58,18 @@ public class DailyUseTest {
         assertTrue(ResultNotice.notificationId("record")>PhoneService.ERROR_NOTICE);
     }
     @Test public void callbackIsStructuredAndShownOnceAlongsideNumber(){
-        var row=new Records.Recent("id",1,"熟人","请明早联系","结束","91234567",true);
-        assertEquals("需回电·熟人",row.label());assertEquals("91234567",row.displayNumber());
+        var row=new Records.Recent("id",1,"contact","请明早联系","结束","91234567",true);
+        assertEquals("Call back · Contact",row.label());assertEquals("91234567",row.displayNumber());
         assertEquals("请明早联系",Records.cleanNote("请明早联系\n需要机主回电：是\n需要机主回电：是"));
         var empty=new Records.Recent("id",1,"","","通话结束","",false);
-        assertEquals("来电代接",empty.label());assertEquals("通话结束",empty.summary());assertEquals("未知号码",empty.displayNumber());
+        assertEquals("Phone Receptionist",empty.label());assertEquals("通话结束",empty.summary());assertEquals("Unknown number",empty.displayNumber());
     }
     @Test public void expiredLimitFiresOnceAndReleasedLimitCannotAffectNextCall(){
         AtomicInteger stops=new AtomicInteger();
         var previous=new PhoneService.TalkLimit(stops::incrementAndGet);
         previous.cancel();previous.run();assertEquals(0,stops.get());
         var active=new PhoneService.TalkLimit(stops::incrementAndGet);
-        assertEquals(180_000,PhoneService.MAX_TALK_MS);
+        assertEquals(180_000,PhoneService.talkLimitMs(3));
         active.run();active.run();assertEquals(1,stops.get());
     }
 }

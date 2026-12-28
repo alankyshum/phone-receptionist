@@ -27,9 +27,9 @@ final class ContactsHelper {
         }
         String callerContext(Match match){
             return switch(match){
-                case CONTACT -> "通讯录熟人";
-                case STRANGER -> hidden()?"陌生来电（对方未显示号码）":"陌生来电";
-                case UNAVAILABLE -> "尚未确定";
+                case CONTACT -> "saved contact";
+                case STRANGER -> hidden()?"unknown caller (number hidden)":"unknown caller";
+                case UNAVAILABLE -> "not yet determined";
             };
         }
     }
@@ -63,7 +63,7 @@ final class ContactsHelper {
     private static final java.util.regex.Pattern CN_LANDLINE=java.util.regex.Pattern.compile("\\+86"+AREA_CODE+"([0-9]{7,8})");
     private static final List<String> IP_PREFIXES=List.of("17951","12593","17909");
     static List<String> candidates(String raw){return candidates(raw,"");}
-    private static String compact(String raw){
+    static String compact(String raw){
         return raw==null?"":java.text.Normalizer.normalize(raw,java.text.Normalizer.Form.NFKC).replaceAll("[\\s\\p{Z}()\\p{Pd}]","");
     }
     static List<String> candidates(String raw,String regionIso){

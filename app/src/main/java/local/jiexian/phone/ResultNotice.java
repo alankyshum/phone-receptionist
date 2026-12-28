@@ -11,7 +11,7 @@ final class ResultNotice {
     private static final String CHANNEL="call-results";
 
     static boolean eligible(boolean audioStarted,boolean test,String category){
-        return audioStarted && !test && !"骚扰".equals(category) && !"催收".equals(category);
+        return audioStarted && !test && !"spam".equals(category) && !"collection".equals(category);
     }
     static boolean eligible(boolean audioStarted,boolean test,String category,String reason,boolean heardCaller){
         return eligible(audioStarted,test,category) && !(SilenceMonitor.END_REASON.equals(reason) && category.isEmpty() && !heardCaller);
@@ -37,12 +37,12 @@ final class ResultNotice {
             }
             if(!present)return;
         }
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"代接结果",NotificationManager.IMPORTANCE_DEFAULT));
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Call results",NotificationManager.IMPORTANCE_DEFAULT));
         Intent details=new Intent(context,RecordActivity.class)
                 .setData(Uri.fromParts("jiexian",id,null)).putExtra("id",id);
         PendingIntent open=PendingIntent.getActivity(context,0,details,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notice=new Notification.Builder(context,CHANNEL)
-                .setSmallIcon(R.drawable.ic_phone).setContentTitle("【"+row.label()+"】"+row.displayNumber())
+                .setSmallIcon(R.drawable.ic_phone).setContentTitle("["+row.label()+"] "+row.displayNumber())
                 .setContentText(row.summary()).setStyle(new Notification.BigTextStyle().bigText(row.summary()))
                 .setWhen(row.started()).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).build();

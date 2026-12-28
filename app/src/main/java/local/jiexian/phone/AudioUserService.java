@@ -26,7 +26,7 @@ public final class AudioUserService extends ILineAudio.Stub {
         int uid=android.os.Process.myUid();
         Context pkg=context.createPackageContext("com.android.shell",0);
         if(uid!=android.os.Process.SHELL_UID || pkg.getApplicationInfo().uid!=uid)
-            throw new IllegalStateException("需要 shell 模式的 Shizuku");
+            throw new IllegalStateException("Shizuku in shell mode is required");
         AttributionSource identity=new AttributionSource.Builder(uid).setPackageName(pkg.getPackageName()).build();
         shell=new ContextWrapper(pkg){
             @Override public AttributionSource getAttributionSource(){return identity;}
@@ -40,10 +40,10 @@ public final class AudioUserService extends ILineAudio.Stub {
     @Override public String grantCallAccess() {
         try {
             Process command = new ProcessBuilder("/system/bin/cmd", "appops", "set", "--uid",
-                    "local.jiexian.phone", "MANAGE_ONGOING_CALLS", "allow").redirectErrorStream(true).start();
-            if (!command.waitFor(4, TimeUnit.SECONDS)) { command.destroy(); return "系统接听授权超时"; }
-            return command.exitValue() == 0 ? "" : "系统拒绝接听授权";
-        } catch (IOException | InterruptedException e) { return "无法完成系统接听授权"; }
+                    BuildConfig.APPLICATION_ID, "MANAGE_ONGOING_CALLS", "allow").redirectErrorStream(true).start();
+            if (!command.waitFor(4, TimeUnit.SECONDS)) { command.destroy(); return "Timed out granting call-answering permission"; }
+            return command.exitValue() == 0 ? "" : "The system refused call-answering permission";
+        } catch (IOException | InterruptedException e) { return "Could not grant call-answering permission"; }
     }
 
     static boolean runCmd(String... args) {
@@ -61,25 +61,25 @@ public final class AudioUserService extends ILineAudio.Stub {
     }
 
     @Override public String setupSystemPermissions() {
-        boolean callOk = runCmd("/system/bin/cmd", "appops", "set", "--uid", "local.jiexian.phone", "MANAGE_ONGOING_CALLS", "allow");
-        boolean overlayUid = runCmd("/system/bin/cmd", "appops", "set", "--uid", "local.jiexian.phone", "SYSTEM_ALERT_WINDOW", "allow");
-        boolean overlayPkg = runCmd("/system/bin/cmd", "appops", "set", "local.jiexian.phone", "SYSTEM_ALERT_WINDOW", "allow");
-        boolean bg = runCmd("/system/bin/cmd", "appops", "set", "local.jiexian.phone", "RUN_IN_BACKGROUND", "allow");
-        boolean anyBg = runCmd("/system/bin/cmd", "appops", "set", "local.jiexian.phone", "RUN_ANY_IN_BACKGROUND", "allow");
-        boolean dozeApp = runCmd("/system/bin/dumpsys", "deviceidle", "whitelist", "+local.jiexian.phone");
+        boolean callOk = runCmd("/system/bin/cmd", "appops", "set", "--uid", BuildConfig.APPLICATION_ID, "MANAGE_ONGOING_CALLS", "allow");
+        boolean overlayUid = runCmd("/system/bin/cmd", "appops", "set", "--uid", BuildConfig.APPLICATION_ID, "SYSTEM_ALERT_WINDOW", "allow");
+        boolean overlayPkg = runCmd("/system/bin/cmd", "appops", "set", BuildConfig.APPLICATION_ID, "SYSTEM_ALERT_WINDOW", "allow");
+        boolean bg = runCmd("/system/bin/cmd", "appops", "set", BuildConfig.APPLICATION_ID, "RUN_IN_BACKGROUND", "allow");
+        boolean anyBg = runCmd("/system/bin/cmd", "appops", "set", BuildConfig.APPLICATION_ID, "RUN_ANY_IN_BACKGROUND", "allow");
+        boolean dozeApp = runCmd("/system/bin/dumpsys", "deviceidle", "whitelist", "+"+BuildConfig.APPLICATION_ID);
         runCmd("/system/bin/dumpsys", "deviceidle", "whitelist", "+moe.shizuku.privileged.api");
-        boolean active = runCmd("/system/bin/am", "set-standby-bucket", "local.jiexian.phone", "active");
+        boolean active = runCmd("/system/bin/am", "set-standby-bucket", BuildConfig.APPLICATION_ID, "active");
         boolean miuiOk = true;
         if (isXiaomiFamily()) {
             for (String op : new String[]{"10008", "10017", "10020", "10021", "10033"}) {
-                miuiOk &= runCmd("/system/bin/cmd", "appops", "set", "local.jiexian.phone", "MIUIOP(" + op + ")", "allow");
+                miuiOk &= runCmd("/system/bin/cmd", "appops", "set", BuildConfig.APPLICATION_ID, "MIUIOP(" + op + ")", "allow");
             }
         }
         StringBuilder sb = new StringBuilder();
-        sb.append("接听控制=").append(callOk ? "✓" : "✗")
-          .append(" 悬浮窗=").append((overlayUid || overlayPkg) ? "✓" : "✗")
-          .append(" 防杀白名单=").append((dozeApp && bg && anyBg && active) ? "✓" : "部分完成");
-        if (isXiaomiFamily()) sb.append(" 澎湃自启/锁屏=").append(miuiOk ? "✓" : "部分完成");
+        sb.append("Answer control=").append(callOk ? "✓" : "✗")
+          .append("  Overlay=").append((overlayUid || overlayPkg) ? "✓" : "✗")
+          .append("  Battery allowlist=").append((dozeApp && bg && anyBg && active) ? "✓" : "Partly done");
+        if (isXiaomiFamily()) sb.append("  HyperOS autostart/lock screen=").append(miuiOk ? "✓" : "Partly done");
         return sb.toString();
     }
 
@@ -87,16 +87,16 @@ public final class AudioUserService extends ILineAudio.Stub {
         String soc = android.os.Build.VERSION.SDK_INT >= 31 && android.os.Build.SOC_MODEL != null
                 ? android.os.Build.SOC_MODEL : android.os.Build.HARDWARE;
         AudioDeviceInfo telephony = phoneOutput();
-        String route = telephony == null ? "未检测到 TYPE_TELEPHONY" : "TYPE_TELEPHONY 就绪";
+        String route = telephony == null ? "Unavailable: TYPE_TELEPHONY not detected" : "TYPE_TELEPHONY ready";
         int mode = audio.getMode();
         boolean inCallOrRing = hasActiveSession() || mode == AudioManager.MODE_RINGTONE
                 || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
-        String cap = inCallOrRing ? "响铃或通话中，已跳过硬件流开闭探测" : capability();
-        return "机型：" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
-                + "\n系统：Android " + android.os.Build.VERSION.RELEASE + " (SDK " + android.os.Build.VERSION.SDK_INT + ")"
-                + "\n芯片平台：" + soc
-                + "\n上行设备：" + route
-                + "\n通道探测：" + cap;
+        String cap = inCallOrRing ? "Ringing or in a call, so the hardware stream test was skipped" : capability();
+        return "Model: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                + "\nSystem: Android " + android.os.Build.VERSION.RELEASE + " (SDK " + android.os.Build.VERSION.SDK_INT + ")"
+                + "\nChip platform: " + soc
+                + "\nUplink device: " + route
+                + "\nChannel probe: " + cap;
     }
 
     static String parseInstallSessionId(String output) {
@@ -268,7 +268,7 @@ public final class AudioUserService extends ILineAudio.Stub {
                 + "|| printf \"%s\\n\" \"$MODES\" | grep -Evq \"" + normalLine + "\"; then "
                 + "/system/bin/cmd package install-abandon \"$SID\" >/dev/null 2>&1; exit 20; fi; "
                 + "if /system/bin/cmd package install-commit \"$SID\" >/dev/null 2>&1; then "
-                + "sleep 1; /system/bin/am start -a android.intent.action.MAIN -n local.jiexian.phone/.MainActivity >/dev/null 2>&1; fi";
+                + "sleep 1; /system/bin/am start -a android.intent.action.MAIN -n "+BuildConfig.APPLICATION_ID+"/local.jiexian.phone.MainActivity >/dev/null 2>&1; fi";
     }
 
     static java.util.List<String> buildShizukuDetachedCommitCommand(String sessionId) {
@@ -308,14 +308,14 @@ public final class AudioUserService extends ILineAudio.Stub {
     }
 
     @Override public String installSelfUpdate(ParcelFileDescriptor apkFd, long apkSize) {
-        if (apkFd == null) return "安装包文件句柄为空";
+        if (apkFd == null) return "The install package file handle is empty";
         try (InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(apkFd)) {
-            if (apkSize < MIN_UPDATE_APK_BYTES || apkSize > MAX_UPDATE_APK_BYTES) return "安装包体积异常";
-            if (isCallAudioBusy()) return "通话或响铃进行中，已暂停覆盖安装";
+            if (apkSize < MIN_UPDATE_APK_BYTES || apkSize > MAX_UPDATE_APK_BYTES) return "The install package size is wrong";
+            if (isCallAudioBusy()) return "A call is ringing or active, so installation is paused";
             final long myLockToken;
             synchronized (AudioUserService.class) {
                 long now = System.nanoTime();
-                if (now < installLockUntilNs) return "正在执行安装，请稍候";
+                if (now < installLockUntilNs) return "Installing, please wait";
                 myLockToken = ++installLockSeq;
                 installLockOwner = myLockToken;
                 installLockUntilNs = now + TimeUnit.SECONDS.toNanos(45);
@@ -327,10 +327,10 @@ public final class AudioUserService extends ILineAudio.Stub {
                         java.util.List.of("/system/bin/cmd", "package", "install-create",
                                 "-r", "--user", "0", "-S", Long.toString(apkSize)),
                         null, 0L, 10_000L);
-                if (createRes.timedOut()) return "创建系统安装会话超时";
+                if (createRes.timedOut()) return "Timed out creating the install session";
                 sessionId = parseInstallSessionId(createRes.output());
                 if (createRes.exitCode() != 0 || sessionId == null) {
-                    return "创建系统安装会话失败";
+                    return "Could not create the install session";
                 }
 
                 CmdResult writeRes = runBoundedProcess(
@@ -339,15 +339,15 @@ public final class AudioUserService extends ILineAudio.Stub {
                         in, apkSize, 30_000L);
                 if (writeRes.timedOut()) {
                     abandonInstallSession(sessionId);
-                    return "写入系统安装会话超时";
+                    return "Timed out writing the install session";
                 }
                 if (writeRes.stdinOverflow() || writeRes.stdinCopied() != apkSize || writeRes.exitCode() != 0) {
                     abandonInstallSession(sessionId);
-                    return "写入安装包数据失败";
+                    return "Could not write the install data";
                 }
                 if (isCallAudioBusy()) {
                     abandonInstallSession(sessionId);
-                    return "来电切入，已自动中止安装保住通话";
+                    return "A call arrived, so installation stopped to protect the call";
                 }
 
                 new ProcessBuilder(buildShizukuDetachedCommitCommand(sessionId)).start();
@@ -356,7 +356,7 @@ public final class AudioUserService extends ILineAudio.Stub {
             } catch (IOException | InterruptedException e) {
                 if (e instanceof InterruptedException) Thread.currentThread().interrupt();
                 abandonInstallSession(sessionId);
-                return "调用系统安装服务失败";
+                return "Could not call the system installer";
             } finally {
                 synchronized (AudioUserService.class) {
                     if (installLockOwner == myLockToken) {
@@ -370,7 +370,7 @@ public final class AudioUserService extends ILineAudio.Stub {
                 }
             }
         } catch (IOException e) {
-            return "关闭安装包句柄失败";
+            return "Could not close the install file handle";
         }
     }
 
@@ -386,22 +386,22 @@ public final class AudioUserService extends ILineAudio.Stub {
             boolean busyAudio = current != null || mode == AudioManager.MODE_RINGTONE
                     || mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION;
             if(busyAudio){
-                if(current==null && phoneOutput()==null)return "未能初始化电话音频 · 系统未提供电话上行通道";
-                return "已找到电话音频通道";
+                if(current==null && phoneOutput()==null)return "Unavailable: could not initialize phone audio · the system provides no call uplink";
+                return "Phone audio channel found";
             }
             if(current==null){
                 Pair pair=streams();
                 try{
                     if(pair.input.getState()!=AudioRecord.STATE_INITIALIZED || pair.output.getState()!=AudioTrack.STATE_INITIALIZED)
-                        throw new IllegalStateException("电话音频对象未初始化");
+                        throw new IllegalStateException("Phone audio object not initialized");
                     Log.i("ReceptionistAudio","probe initialized recordSession="+pair.input.getAudioSessionId()
                             +" trackSession="+pair.output.getAudioSessionId()+" output=TYPE_TELEPHONY");
                 }finally{pair.input.release();pair.output.release();}
             }
-            return "已找到电话音频通道";
+            return "Phone audio channel found";
         } catch(RuntimeException e){
             Log.w("ReceptionistAudio","probe",e);
-            return "未能初始化电话音频 · "+diagnosis(e);
+            return "Unavailable: could not initialize phone audio · "+diagnosis(e);
         } finally { Binder.restoreCallingIdentity(identity); }
     }
     static AudioFormat format(int mask) {
@@ -415,7 +415,7 @@ public final class AudioUserService extends ILineAudio.Stub {
     private Pair streams() {
         AudioFormat in = format(AudioFormat.CHANNEL_IN_MONO), out = format(AudioFormat.CHANNEL_OUT_MONO);
         AudioDeviceInfo device = phoneOutput();
-        if (device == null) throw new IllegalStateException("系统未提供电话上行通道");
+        if (device == null) throw new IllegalStateException("The system provides no call uplink");
         int inputSize = AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
         AudioRecord input = new AudioRecord.Builder().setContext(shell).setAudioSource(MediaRecorder.AudioSource.VOICE_DOWNLINK)
                 .setAudioFormat(in).setBufferSizeInBytes(Math.max(3840,inputSize*2)).build();
@@ -425,7 +425,7 @@ public final class AudioUserService extends ILineAudio.Stub {
             track = new AudioTrack.Builder().setContext(shell).setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(out).setBufferSizeInBytes(Math.max(3840,outputSize)).build();
-            if (!track.setPreferredDevice(device)) throw new IllegalStateException("系统拒绝选择电话上行通道");
+            if (!track.setPreferredDevice(device)) throw new IllegalStateException("The system refused to select the call uplink");
             return new Pair(input,track);
         } catch (RuntimeException e) { input.release(); if(track!=null) track.release(); throw e; }
     }
@@ -433,7 +433,7 @@ public final class AudioUserService extends ILineAudio.Stub {
     @Override public synchronized ParcelFileDescriptor start(String id, ParcelFileDescriptor recording) {
         long identity = Binder.clearCallingIdentity();
         try {
-            if (current != null) throw new IllegalStateException("已有通话使用音频");
+            if (current != null) throw new IllegalStateException("Another call is using audio");
             ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
             Pair pair = null;
             try {
@@ -447,9 +447,9 @@ public final class AudioUserService extends ILineAudio.Stub {
                 else { if(pair!=null){pair.input.release();pair.output.release();} pipe[1].close(); }
                 pipe[0].close();
                 Log.w("ReceptionistAudio","start",e);
-                throw new IllegalStateException("电话音频启动失败 · "+diagnosis(e));
+                throw new IllegalStateException("Phone audio failed to start · "+diagnosis(e));
             }
-        } catch(IOException e) {throw new IllegalStateException("通话管道打开失败");}
+        } catch(IOException e) {throw new IllegalStateException("Could not open the call audio pipe");}
         finally {
             try{if(recording!=null)recording.close();}
             catch(IOException e){Log.w("ReceptionistAudio","close recording descriptor",e);}
@@ -487,10 +487,10 @@ public final class AudioUserService extends ILineAudio.Stub {
         private boolean confirmed;
         boolean canWrite(int type,long now){
             if(type==UNROUTED && !confirmed && deadline<0)deadline=now+400;
-            if(deadline>=0 && now>=deadline)throw new IllegalStateException("电话上行路由确认超时");
+            if(deadline>=0 && now>=deadline)throw new IllegalStateException("Timed out confirming the call uplink route");
             if(type==AudioDeviceInfo.TYPE_TELEPHONY){confirmed=true;deadline=-1;return true;}
             if(type==UNROUTED && !confirmed)return false;
-            throw new IllegalStateException("上行实际路由不是电话");
+            throw new IllegalStateException("The actual uplink route is not the phone call");
         }
     }
     private static final class Session {
@@ -513,7 +513,7 @@ public final class AudioUserService extends ILineAudio.Stub {
         void begin() {
             streams.output.addOnRoutingChangedListener(routeChanged,new android.os.Handler(android.os.Looper.getMainLooper()));
             streams.input.startRecording(); streams.output.play();
-            if(streams.input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException("下行录音未启动");
+            if(streams.input.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException("Downlink recording did not start");
             Log.i("ReceptionistAudio","call streams started recordSession="+streams.input.getAudioSessionId()
                     +" trackSession="+streams.output.getAudioSessionId());
             reader = new Thread(this::capture,"call-downlink");
@@ -533,7 +533,7 @@ public final class AudioUserService extends ILineAudio.Stub {
             finally { stopWorkers(); }
         }
         synchronized void enqueue(byte[] pcm) {
-            if(!running)throw new IllegalStateException("通话音频中断");
+            if(!running)throw new IllegalStateException("Call audio interrupted");
             byte[] samples=outputFrames.complete(pcm);
             if(samples.length==0)return;
             queue.add(samples);totalFrames+=samples.length/2;notifyAll();
@@ -574,7 +574,7 @@ public final class AudioUserService extends ILineAudio.Stub {
                         int type=routeType();
                         if(!route.canWrite(type,SystemClock.elapsedRealtime())){
                             int padded=streams.output.write(silence,0,silence.length,AudioTrack.WRITE_NON_BLOCKING);
-                            if(padded<0)throw new IllegalStateException("电话上行静音探测失败（"+padded+"）");
+                            if(padded<0)throw new IllegalStateException("Call uplink silence probe failed ("+padded+")");
                             totalFrames+=padded/2;
                             wait(10);
                             continue;

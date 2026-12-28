@@ -41,9 +41,9 @@ import android.window.OnBackInvokedDispatcher;
  * of it when system policy permits, and exists only while a real call rings or is being handled.
  * <ol>
  *   <li>Ringing, not yet handled: a compact number bar and two equal buttons,
- *       「立即 AI 接管」｜「我自己接听」. Nothing else is shown yet.</li>
+ *       "Let AI answer now" | "I'll answer". Nothing else is shown yet.</li>
  *   <li>Handled by the receptionist ({@code running}): live captions, three one-tap smart chips,
- *       the typed guide box, the microphone toggle and 「本人接手」.</li>
+ *       the typed guide box, the microphone toggle and "Take over".</li>
  * </ol>
  *
  * <p>The window is non-focusable by default so the system phone keeps the back and volume keys. It
@@ -232,7 +232,7 @@ final class CallOverlay implements ComponentCallbacks {
         params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
         params.flags=flags();
         params.height=WindowManager.LayoutParams.WRAP_CONTENT;
-        params.setTitle("来电代接通话悬浮窗");
+        params.setTitle("Phone Receptionist call overlay");
         shape();
         // Mid-screen by default: clear of the HyperOS incoming-call banner (top ~210dp) and, via
         // clampY, of the speaker / hang-up keys at the bottom.
@@ -405,7 +405,7 @@ final class CallOverlay implements ComponentCallbacks {
         badge=ui.badge("",AMBER,AMBER_SOFT);title.addView(badge,new LinearLayout.LayoutParams(-2,-2));
         number=ui.text("",15,INK,true);number.setSingleLine(true);number.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nl=weight(1);nl.leftMargin=dp(8);nl.rightMargin=dp(6);title.addView(number,nl);
-        Button fold=compact(ui.small("收起",Tone.OUTLINE,this::collapse));
+        Button fold=compact(ui.small("Hide",Tone.OUTLINE,this::collapse));
         title.addView(fold,new LinearLayout.LayoutParams(-2,-2));
         phaseText=ui.text("",13.5f,BODY,false);phaseText.setPadding(0,dp(8),0,dp(2));phaseText.setMaxLines(2);
         phaseText.setEllipsize(TextUtils.TruncateAt.END);bar.addView(phaseText,wide());
@@ -413,19 +413,19 @@ final class CallOverlay implements ComponentCallbacks {
         // Stage one: while it rings, a full-width hero AI button on top, and left-reject / right-answer below.
         split=ui.column();
         LinearLayout.LayoutParams pl=wide();pl.topMargin=dp(12);card.addView(split,pl);
-        aiTakeover=big(ui.button("立即 AI 接管",Tone.PRIMARY,()->{PhoneService s=boundService();if(s!=null)s.action("answer",callId);}));
+        aiTakeover=big(ui.button("Let AI answer now",Tone.PRIMARY,()->{PhoneService s=boundService();if(s!=null)s.action("answer",callId);}));
         split.addView(aiTakeover,wide());
         LinearLayout bottomRow=ui.row();
         LinearLayout.LayoutParams brl=wide();brl.topMargin=dp(10);split.addView(bottomRow,brl);
-        rejectCall=subBig(ui.button("拒接",Tone.DANGER_SOLID,()->{PhoneService s=boundService();if(s!=null)s.action("reject",callId);}));
+        rejectCall=subBig(ui.button("Decline",Tone.DANGER_SOLID,()->{PhoneService s=boundService();if(s!=null)s.action("reject",callId);}));
         bottomRow.addView(rejectCall,new LinearLayout.LayoutParams(0,-2,1));
-        answerSelf=subBig(ui.button("我自己接听",Tone.GO,()->{PhoneService s=boundService();if(s!=null)s.action("self",callId);}));
+        answerSelf=subBig(ui.button("I'll answer",Tone.GO,()->{PhoneService s=boundService();if(s!=null)s.action("self",callId);}));
         LinearLayout.LayoutParams ol=new LinearLayout.LayoutParams(0,-2,1);ol.leftMargin=dp(10);bottomRow.addView(answerSelf,ol);
 
         capsule=ui.text("",14,INK,true);capsule.setSingleLine(true);capsule.setGravity(Gravity.CENTER);
         capsule.setPadding(dp(14),dp(10),dp(14),dp(10));capsule.setElevation(dp(8));capsule.setMinHeight(dp(44));
         capsule.setOnTouchListener(new Drag());capsule.setOnClickListener(v->expand());
-        capsule.setContentDescription("展开通话悬浮窗");
+        capsule.setContentDescription("Expand call overlay");
         root.addView(capsule,new FrameLayout.LayoutParams(-2,-2));
     }
     private void ensureTalkBuilt(){
@@ -438,7 +438,7 @@ final class CallOverlay implements ComponentCallbacks {
         captionBox=ui.column();captionBox.setPadding(0,0,0,dp(4));
         captionScroll.addView(captionBox,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams sl=wide();sl.topMargin=dp(4);talk.addView(captionScroll,sl);
-        empty=ui.text("正在听双方说话，实时转文字将显示在此…",13,MUTED,false);
+        empty=ui.text("Listening to both sides. Live captions appear here…",13,MUTED,false);
         empty.setBackground(ui.round(FIELD,12,LINE));empty.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout.LayoutParams el=wide();el.topMargin=dp(10);talk.addView(empty,el);
 
@@ -453,7 +453,7 @@ final class CallOverlay implements ComponentCallbacks {
         }
         LinearLayout sendRow=ui.row();
         LinearLayout.LayoutParams rl=wide();rl.topMargin=dp(8);coaching.addView(sendRow,rl);
-        guideText=ui.input("打字让接线员替你问…","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        guideText=ui.input("Type what the assistant should ask…","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         guideText.setMaxLines(3);guideText.setTextSize(15);guideText.setMinHeight(dp(44));
         guideText.setPadding(dp(12),dp(10),dp(12),dp(10));
         // FLAG_NOT_FOCUSABLE windows never hand an EditText the IME on their own: switch modes on touch.
@@ -471,15 +471,15 @@ final class CallOverlay implements ComponentCallbacks {
             public void afterTextChanged(Editable s){}
         });
         sendRow.addView(guideText,weight(1));
-        send=ui.button("发送",Tone.PRIMARY,this::send);send.setMinHeight(dp(44));send.setMinimumHeight(dp(44));
+        send=ui.button("Send",Tone.PRIMARY,this::send);send.setMinHeight(dp(44));send.setMinimumHeight(dp(44));
         send.setPadding(dp(14),dp(8),dp(14),dp(8));
         LinearLayout.LayoutParams bl=new LinearLayout.LayoutParams(-2,-2);bl.leftMargin=dp(8);sendRow.addView(send,bl);
 
         actionRow=ui.row();LinearLayout.LayoutParams al=wide();al.topMargin=dp(12);talk.addView(actionRow,al);
-        mic=ui.button("🔇 物理麦：已静音",Tone.NEUTRAL,this::toggleMic);mic.setTextSize(13.5f);mic.setMaxLines(2);
+        mic=ui.button("🔇 Mic muted",Tone.NEUTRAL,this::toggleMic);mic.setTextSize(13.5f);mic.setMaxLines(2);
         mic.setMinHeight(dp(52));mic.setMinimumHeight(dp(52));
         actionRow.addView(mic,new LinearLayout.LayoutParams(0,-2,1.3f));
-        take=ui.button("本人接手",Tone.PRIMARY,this::take);take.setMinHeight(dp(52));take.setMinimumHeight(dp(52));take.setTextSize(16);
+        take=ui.button("Take over",Tone.PRIMARY,this::take);take.setMinHeight(dp(52));take.setMinimumHeight(dp(52));take.setTextSize(16);
         LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(0,-2,1);tl.leftMargin=dp(10);actionRow.addView(take,tl);
     }
     private Button compact(Button b){
@@ -552,20 +552,20 @@ final class CallOverlay implements ComponentCallbacks {
                 state=next;
                 int accent=CONNECT;
                 switch(next){
-                    case "ring" -> {ui.restyle(badge,"● 来电响铃",AMBER,AMBER_SOFT);accent=RING;}
-                    case "talk" -> {ui.restyle(badge,"● AI 代接中",GREEN,GREEN_SOFT);accent=TALK;}
-                    default -> ui.restyle(badge,"● 正在接通",TEAL,TEAL_SOFT);
+                    case "ring" -> {ui.restyle(badge,"● Incoming call",AMBER,AMBER_SOFT);accent=RING;}
+                    case "talk" -> {ui.restyle(badge,"● AI answering",GREEN,GREEN_SOFT);accent=TALK;}
+                    default -> ui.restyle(badge,"● Connecting",TEAL,TEAL_SOFT);
                 }
                 card.setBackground(frame(accent,22));
                 capsule.setBackground(ui.pressable(frame(accent,999),999,0x260F766E));
             }
             number.setText(service.callerNumber());
             String phase=service.phase();
-            phaseText.setText(phase.isEmpty()?(ring?"来电响铃中":"通话处理中"):phase);
+            phaseText.setText(phase.isEmpty()?(ring?"Phone is ringing":"Handling call"):phase);
 
             viewport.setVisibility(collapsed?View.GONE:View.VISIBLE);
             capsule.setVisibility(collapsed?View.VISIBLE:View.GONE);
-            capsule.setText(ring?"📞 来电响铃 · 展开":"📞 AI 代接中 · 展开");
+            capsule.setText(ring?"📞 Incoming call · expand":"📞 AI answering · expand");
             // Stage one shows the split buttons only; stage two expands the full console.
             split.setVisibility(ring?View.VISIBLE:View.GONE);
             if(ring){
@@ -591,14 +591,14 @@ final class CallOverlay implements ComponentCallbacks {
             boolean waiting=service.guidePending();
             boolean sendable=available && !waiting;
             send.setEnabled(sendable);
-            send.setText(waiting?"发送中":"发送");
+            send.setText(waiting?"Sending":"Send");
             chips.render(callId,service.quickChips(),sendable);
             mic.setEnabled(micEnabled);
             if(micVisible){
                 boolean open=!service.isMicMuted();
                 if(micOpen==null || micOpen!=open){
                     micOpen=open;
-                    mic.setText(open?"🎙 已开麦插话":"🔇 物理麦：已静音");
+                    mic.setText(open?"🎙 Mic on, you can speak":"🔇 Mic muted");
                     ui.paint(mic,open?Tone.WARN_SOLID:Tone.NEUTRAL);
                 }
             }else micOpen=null;

@@ -170,14 +170,14 @@ public final class RealtimeEventsTest {
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
         assertEquals(1,sentCount("response.cancel"));
         agentCaption("r","我会回电",true);
-        JSONObject late=call("finish_call","配送","completed");
+        JSONObject late=call("finish_call","delivery","completed");
         late.getJSONObject("response").put("id","r");deliver(late);
         agentCaption("r","好的我会回电",false);
         assertTrue(captions==null || captions.isEmpty());assertEquals(0,played);
         assertTrue(actions.isEmpty());assertFalse(session.ending);
         JSONObject result=sent.get(sent.size()-1).getJSONObject("item");
         assertEquals("sample-1",result.getString("call_id"));
-        assertEquals("回复已被来电人实时插话取消",result.getString("output"));
+        assertEquals("The reply was cancelled because the caller interrupted",result.getString("output"));
     }
     @Test public void partiallyPlayedGuideKeepsOnlyPreInterruptionTranscriptAndDoesNotRetry()throws Exception{
         session.guide("问几点到");acknowledge("conversation.item.created",0);created("r");
@@ -188,7 +188,7 @@ public final class RealtimeEventsTest {
         agentCaption("r","几点",true);agentCaption("r","请问几点到",false);
         deliver(SocketVoiceEngine.obj("type","response.done","response",SocketVoiceEngine.obj("id","r","status","cancelled")));
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_stopped"));
-        assertEquals("机主指导　问几点到\n代接　请问",captions);assertEquals("false",lastRequest().getJSONObject("response").getJSONObject("metadata").getString("guide_reply"));
+        assertEquals("You　问几点到\nAssistant　请问",captions);assertEquals("false",lastRequest().getJSONObject("response").getJSONObject("metadata").getString("guide_reply"));
     }
     @Test public void unplayedInterruptedGuideGetsExactlyOneFallbackAfterCallerStops()throws Exception{
         session.guide("问几点到");acknowledge("conversation.item.created",0);created("first");
@@ -215,7 +215,7 @@ public final class RealtimeEventsTest {
         session.guide("先别挂");acknowledge("conversation.item.created",sent.size()-1);
         deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id","old-retry","metadata",retry)));
         assertTrue(session.silencePausedForGuide());
-        JSONObject late=call("finish_call","配送","completed");
+        JSONObject late=call("finish_call","delivery","completed");
         late.getJSONObject("response").put("id","old-retry");deliver(late);
         assertTrue(actions.isEmpty());assertFalse(session.ending);
         JSONObject latest=sent.get(sent.size()-1).getJSONObject("response").getJSONObject("metadata");
@@ -232,7 +232,7 @@ public final class RealtimeEventsTest {
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
         assertEquals(0,sent.get(sent.size()-1).getInt("audio_end_ms"));
         agentCaption("buffered","请问几点到",false);
-        assertEquals("机主指导　问几点到",captions);
+        assertEquals("You　问几点到",captions);
         deliver(SocketVoiceEngine.obj("type","response.done","response",SocketVoiceEngine.obj("id","buffered","status","cancelled")));
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_stopped"));
         assertEquals(2,sentCount("response.create"));
@@ -278,11 +278,11 @@ public final class RealtimeEventsTest {
     }
     @Test public void rejectedGuideCannotReleaseAnInterruptedDeferredFinish()throws Exception{
         begin("old");session.guide("先问一下");
-        JSONObject done=call("finish_call","配送","completed");done.getJSONObject("response").put("id","old");deliver(done);
+        JSONObject done=call("finish_call","delivery","completed");done.getJSONObject("response").put("id","old");deliver(done);
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
         deliver(SocketVoiceEngine.obj("type","error","error",SocketVoiceEngine.obj("event_id","guide-1","code","invalid_value")));
         assertTrue(actions.isEmpty());assertFalse(session.ending);
-        assertEquals("回复已被来电人实时插话取消",sent.get(sent.size()-1).getJSONObject("item").getString("output"));
+        assertEquals("The reply was cancelled because the caller interrupted",sent.get(sent.size()-1).getJSONObject("item").getString("output"));
     }
     @Test public void obsoleteGuideAndItsLateRetryCannotSpeakCaptionOrRecord()throws Exception{
         session.guide("问取件码");acknowledge("conversation.item.created",0);
@@ -293,11 +293,11 @@ public final class RealtimeEventsTest {
         for(String id:List.of("old","retry")){
             if(id.equals("retry"))deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id",id,"metadata",metadata)));
             queue40ms(id);agentCaption(id,"过期字幕",false);
-            JSONObject late=call("record_intent","配送","completed");
+            JSONObject late=call("record_intent","delivery","completed");
             late.getJSONObject("response").put("id",id);deliver(late);
         }
         assertEquals(1920,played);assertTrue(actions.isEmpty());
-        assertEquals("机主指导　问取件码\n机主指导　先别问",captions);
+        assertEquals("You　问取件码\nYou　先别问",captions);
         assertEquals(2,sentCount("response.cancel"));
     }
     @Test public void singleInterruptRetractsBothQueuedResponsesAndRestoresEarlierGuide()throws Exception{
@@ -310,7 +310,7 @@ public final class RealtimeEventsTest {
         assertEquals(1,cleared);assertEquals(2,sentCount("conversation.item.truncate"));
         for(JSONObject event:sent)if(event.optString("type").equals("conversation.item.truncate"))assertEquals(0,event.getInt("audio_end_ms"));
         agentCaption("guide","迟到字幕",false);agentCaption("next","晚到",true);
-        assertEquals("机主指导　问几点到",captions);
+        assertEquals("You　问几点到",captions);
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_stopped"));
         assertEquals(3,sentCount("response.create"));
     }
@@ -319,7 +319,7 @@ public final class RealtimeEventsTest {
             session.speak("继续");created(id);queue40ms(id);agentCaption(id,id,true);complete(id);
         }
         backlog=60;deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
-        assertEquals("代接　one\n代接　two",captions);
+        assertEquals("Assistant　one\nAssistant　two",captions);
         List<String> cuts=new ArrayList<>();
         for(JSONObject event:sent)if(event.optString("type").equals("conversation.item.truncate"))
             cuts.add(event.getString("item_id")+"/"+event.getInt("audio_end_ms"));
@@ -340,16 +340,16 @@ public final class RealtimeEventsTest {
     }
     @Test public void toolContinuationKeepsItsGenerationWhenANewerGuideIsAccepted()throws Exception{
         session.guide("问取件码");acknowledge("conversation.item.created",0);created("first");
-        JSONObject note=call("record_intent","配送","completed");
+        JSONObject note=call("record_intent","delivery","completed");
         note.getJSONObject("response").put("id","first");deliver(note);
         JSONObject continuation=sent.get(sent.size()-1).getJSONObject("response").getJSONObject("metadata");
         assertEquals("1",continuation.get("guide_generation"));
         session.guide("先不问了");acknowledge("conversation.item.created",sent.size()-1);
         deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id","old-continuation","metadata",continuation)));
         queue40ms("old-continuation");agentCaption("old-continuation","旧问题",true);
-        JSONObject finish=call("finish_call","配送","completed");finish.getJSONObject("response").put("id","old-continuation");deliver(finish);
+        JSONObject finish=call("finish_call","delivery","completed");finish.getJSONObject("response").put("id","old-continuation");deliver(finish);
         assertEquals(0,played);assertFalse(captions.contains("旧问题"));assertFalse(session.ending);
-        assertEquals(List.of("配送/false/对方自述的来意"),actions);
+        assertEquals(List.of("delivery/false/对方自述的来意"),actions);
         assertEquals("2",sent.get(sent.size()-1).getJSONObject("response").getJSONObject("metadata").getString("guide_generation"));
     }
     private void foreignResponseDuringGuide(boolean foreignFirst)throws Exception{
@@ -359,10 +359,10 @@ public final class RealtimeEventsTest {
         deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id","guided","metadata",tag)));
         if(!foreignFirst)untagged("foreign");
         queue40ms("foreign");agentCaption("foreign","重复",true);
-        JSONObject finish=call("finish_call","配送","completed");finish.getJSONObject("response").put("id","foreign");deliver(finish);
+        JSONObject finish=call("finish_call","delivery","completed");finish.getJSONObject("response").put("id","foreign");deliver(finish);
         assertFalse(session.ending);assertTrue(actions.isEmpty());
         backlog=0;queue40ms("guided");agentCaption("guided","几点到",true);complete("guided");
-        assertEquals(1920,played);assertEquals("机主指导　问几点到\n代接　几点到",captions);
+        assertEquals(1920,played);assertEquals("You　问几点到\nAssistant　几点到",captions);
         assertEquals(1,sentCount("response.create"));assertEquals(1,sentCount("response.cancel"));
     }
     @Test public void untaggedBeforeTaggedCannotConsumeGuide()throws Exception{foreignResponseDuringGuide(true);}
@@ -380,7 +380,7 @@ public final class RealtimeEventsTest {
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started","item_id","B"));
         deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id","old","metadata",first)));
         queue40ms("old");agentCaption("old","过时答复",true);
-        JSONObject finish=call("finish_call","配送","completed");finish.getJSONObject("response").put("id","old");deliver(finish);
+        JSONObject finish=call("finish_call","delivery","completed");finish.getJSONObject("response").put("id","old");deliver(finish);
         assertTrue(session.silencePausedForGuide());assertTrue(actions.isEmpty());assertEquals(1,sentCount("response.create"));
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.committed","item_id","B"));
         assertEquals("2",lastRequest().getJSONObject("response").getJSONObject("metadata").getString("guide_generation"));
@@ -395,17 +395,17 @@ public final class RealtimeEventsTest {
     }
     @Test public void unheardToolContinuationRestoresItsGuidesSpokenReply()throws Exception{
         session.guide("先记录再问几点到");acknowledge("conversation.item.created",0);createdFromLastRequest("tool-only");
-        JSONObject note=call("record_intent","配送","completed");
+        JSONObject note=call("record_intent","delivery","completed");
         note.getJSONObject("response").put("id","tool-only");deliver(note);
         createdFromLastRequest("follow-up");queue40ms("follow-up");agentCaption("follow-up","几点到",true);
         backlog=40;deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
         assertEquals(0,sent.get(sent.size()-1).getInt("audio_end_ms"));
-        assertFalse(captions.contains("代接　"));complete("follow-up");
+        assertFalse(captions.contains("Assistant　"));complete("follow-up");
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.committed","item_id","caller"));
         assertEquals(3,sentCount("response.create"));
         createdFromLastRequest("retry");agentCaption("retry","几点能到",true);queue40ms("retry");
-        assertEquals(3840,played);assertTrue(captions.endsWith("代接　几点能到"));
-        assertEquals(List.of("配送/false/对方自述的来意"),actions);
+        assertEquals(3840,played);assertTrue(captions.endsWith("Assistant　几点能到"));
+        assertEquals(List.of("delivery/false/对方自述的来意"),actions);
     }
     @Test public void audibleGuideSurvivesTailCutAndStillRejectsLateFallback()throws Exception{
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
@@ -448,7 +448,7 @@ public final class RealtimeEventsTest {
         bad.put("guide_generation","0");
         deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id","wrong","metadata",bad)));
         queue40ms("wrong");agentCaption("wrong","错误回执",true);
-        JSONObject finish=call("finish_call","熟人","completed");finish.getJSONObject("response").put("id","wrong");deliver(finish);
+        JSONObject finish=call("finish_call","contact","completed");finish.getJSONObject("response").put("id","wrong");deliver(finish);
         assertEquals(0,played);assertTrue(actions.isEmpty());assertFalse(captions.contains("错误回执"));
         created("correct");backlog=0;queue40ms("correct");complete("correct");
         assertEquals(2,sentCount("response.create"));assertFalse(session.silencePausedForGuide());
@@ -519,7 +519,7 @@ public final class RealtimeEventsTest {
             JSONObject terminal=SocketVoiceEngine.obj("id",reason,"status","incomplete");
             if(!reason.equals("incomplete"))terminal.put("status_details",SocketVoiceEngine.obj("reason",reason));
             deliver(SocketVoiceEngine.obj("type","response.done","response",terminal));
-            assertEquals("指导回复受限未完成 · "+reason,commandError);
+            assertEquals("Guided reply was cut off · "+reason,commandError);
             assertFalse(session.silencePausedForGuide());
             assertEquals(count+(newer?1:0),sentCount("response.create"));
             if(newer){
@@ -567,7 +567,7 @@ public final class RealtimeEventsTest {
         session.input(new byte[40*48],40*48,true);
         deliver(SocketVoiceEngine.obj("type","conversation.item.input_audio_transcription.delta","item_id","past","delta","您好"));
         deliver(SocketVoiceEngine.obj("type","conversation.item.input_audio_transcription.completed","item_id","past","transcript","您好"));
-        assertTrue(captions.contains("来电　您好"));assertEquals(0,sentCount("response.create"));
+        assertTrue(captions.contains("Caller　您好"));assertEquals(0,sentCount("response.create"));
     }
     private void silentGuideFailure(int polls)throws Exception{
         confirmGuide();created("silent");backlog=0;
@@ -580,7 +580,7 @@ public final class RealtimeEventsTest {
         JSONObject terminal=SocketVoiceEngine.obj("type","response.done","response",SocketVoiceEngine.obj("id","silent","status","failed",
                 "status_details",SocketVoiceEngine.obj("error",SocketVoiceEngine.obj("code","server_error"))));
         deliver(terminal);deliver(terminal);
-        assertEquals(1,commandRejections);assertEquals("本次指导回复生成失败 · server_error",commandError);
+        assertEquals(1,commandRejections);assertEquals("Guided reply failed · server_error",commandError);
         assertSilenceResumes("server_error");
     }
     @Test public void silentGuideFailureReportsOnceWithoutPolling()throws Exception{silentGuideFailure(0);}
@@ -616,7 +616,7 @@ public final class RealtimeEventsTest {
         assertEquals(2,sentCount("response.create"));
         assertEquals("true",lastRequest().getJSONObject("response").getJSONObject("metadata").getString("guide_reply"));
         created("retry");queue40ms("retry");agentCaption("retry","您几点到？",true);complete("retry");
-        assertEquals("机主指导　问几点到\n代接　您几点到？",captions);
+        assertEquals("You　问几点到\nAssistant　您几点到？",captions);
     }
     private void serverCancelsQueuedGuide(int pendingMs)throws Exception{
         confirmGuide();created("server-cut");
@@ -626,7 +626,7 @@ public final class RealtimeEventsTest {
         deliver(cancelled);deliver(cancelled);
         assertEquals(1,cleared);assertEquals(0,sentCount("response.cancel"));
         assertEquals(1,sentCount("conversation.item.truncate"));
-        assertEquals(pendingMs<100,captions.contains("代接　几点到"));
+        assertEquals(pendingMs<100,captions.contains("Assistant　几点到"));
         assertEquals(pendingMs==100?List.of(0,1):List.of(0),clearsAtCreate);
         assertEquals(pendingMs==100,session.silencePausedForGuide());
     }
@@ -641,7 +641,7 @@ public final class RealtimeEventsTest {
         assertFalse(session.promptSilence(1));created("turn");complete("turn");sent.clear();
         assertTrue(session.promptSilence(1));
         assertEquals("conversation.item.create",sent.get(0).getString("type"));
-        assertEquals(SocketVoiceEngine.silencePrompt(1),sent.get(0).getJSONObject("item").getJSONArray("content").getJSONObject(0).getString("text"));
+        assertEquals(SocketVoiceEngine.silencePrompt(1,CallLanguage.ENGLISH),sent.get(0).getJSONObject("item").getJSONArray("content").getJSONObject(0).getString("text"));
         assertEquals("response.create",sent.get(1).getString("type"));
         assertFalse(session.promptSilence(2));assertNull(captions);
     }
@@ -668,13 +668,13 @@ public final class RealtimeEventsTest {
         begin("previous");
         String draft="先问下是哪家机构";outcome.guideDraft=outcome.submittedDraft=draft;
         assertTrue(session.guide(draft));
-        JSONObject old=call("finish_call","催收","completed");
+        JSONObject old=call("finish_call","collection","completed");
         old.getJSONObject("response").put("id","previous");deliver(old);
         assertTrue(actions.isEmpty());assertNull(captions);assertEquals(1,sent.size());
         JSONObject refusal=SocketVoiceEngine.obj("type","error","error",
                 SocketVoiceEngine.obj("event_id","guide-1","code","invalid_value"));
         deliver(refusal);deliver(refusal);deliver(old);
-        assertEquals(List.of("催收/true/对方自述的来意"),actions);
+        assertEquals(List.of("collection/true/对方自述的来意"),actions);
         assertEquals(draft,rejected);assertEquals(draft,outcome.guideDraft);
         assertNull(accepted);assertNull(captions);assertFalse(session.awaitingGuideAck());assertFalse(session.closed);
     }
@@ -682,13 +682,13 @@ public final class RealtimeEventsTest {
         begin("old");
         String draft="再问一句";outcome.guideDraft=outcome.submittedDraft=draft;
         assertTrue(session.guide(draft));
-        JSONObject old=call("finish_call","配送","completed");
+        JSONObject old=call("finish_call","delivery","completed");
         old.getJSONObject("response").put("id","old");deliver(old);
         assertNull(captions);assertEquals(1,sent.size());assertTrue(actions.isEmpty());
         acknowledge("conversation.item.created",0);acknowledge("conversation.item.added",0);
         assertTrue(actions.isEmpty());assertEquals("",outcome.guideDraft);assertEquals(draft,accepted);
-        assertEquals("机主指导　"+draft,captions);
-        assertEquals("机主已发送更新的指导，旧回复操作已作废",sent.get(1).getJSONObject("item").getString("output"));
+        assertEquals("You　"+draft,captions);
+        assertEquals("The owner sent newer guidance, so the old action is void",sent.get(1).getJSONObject("item").getString("output"));
         assertEquals(3,sent.size());
     }
     @Test public void silenceCreateConflictsDoNotCountEvenWhenVadCreatedAnotherResponse()throws Exception{
@@ -723,7 +723,7 @@ public final class RealtimeEventsTest {
             JSONObject metadata=sent.get(sent.size()-1).getJSONObject("response").getJSONObject("metadata");
             deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id",id,"metadata",metadata)));
             deliver(SocketVoiceEngine.obj("type","response.output_audio_transcript.delta","response_id",id,"item_id","item-"+id,"delta","喂"));
-            assertTrue(captions.contains("代接　喂"));
+            assertTrue(captions.contains("Assistant　喂"));
             deliver(SocketVoiceEngine.obj("type","response.done","response",SocketVoiceEngine.obj("id",id,"status",status,
                     "status_details",SocketVoiceEngine.obj("error",SocketVoiceEngine.obj("code","server_error")))));
             assertFalse(session.closed);
@@ -779,11 +779,11 @@ public final class RealtimeEventsTest {
         assertTrue(session.guide(guide));
         var item=sent.get(0).getJSONObject("item");
         assertEquals("user",item.getString("role"));
-        assertEquals(SocketVoiceEngine.guidePrompt(guide),item.getJSONArray("content").getJSONObject(0).getString("text"));
+        assertEquals(SocketVoiceEngine.guidePrompt(guide,CallLanguage.ENGLISH),item.getJSONArray("content").getJSONObject(0).getString("text"));
         assertNull(captions);assertNull(accepted);assertEquals(1,sent.size());
         acknowledge("conversation.item.created",0);
-        assertEquals("机主指导　"+guide,captions);assertEquals(guide,accepted);
-        JSONObject done=call("finish_call","配送","completed");
+        assertEquals("You　"+guide,captions);assertEquals(guide,accepted);
+        JSONObject done=call("finish_call","delivery","completed");
         done.getJSONObject("response").put("id","busy");
         deliver(done);
         assertTrue(actions.isEmpty());assertFalse(session.ending);
@@ -824,7 +824,7 @@ public final class RealtimeEventsTest {
     }
     @Test public void toolOnlyGuideSurvivesCreateConflictUntilForeignResponseEnds()throws Exception{
         session.guide("先记录再问几点到");acknowledge("conversation.item.created",0);created("tool");
-        JSONObject note=call("record_intent","配送","completed");note.getJSONObject("response").put("id","tool");deliver(note);
+        JSONObject note=call("record_intent","delivery","completed");note.getJSONObject("response").put("id","tool");deliver(note);
         JSONObject request=lastRequest();
         untagged("busy");
         deliver(SocketVoiceEngine.obj("type","error","error",SocketVoiceEngine.obj("event_id",request.getString("event_id"),
@@ -836,9 +836,9 @@ public final class RealtimeEventsTest {
         assertFalse(session.silencePausedForGuide());assertEquals(3,sentCount("response.create"));assertEquals(1,actions.size());
     }
     @Test public void noteCanContinueAndConfirmedMarketingEndsOnce()throws Exception{
-        begin("note");JSONObject note=call("record_intent","其他","completed");note.getJSONObject("response").put("id","note");deliver(note);
-        created("finish");JSONObject finish=call("finish_call","骚扰","completed");finish.getJSONObject("response").put("id","finish");deliver(finish);deliver(finish);
-        assertEquals(List.of("其他/false/对方自述的来意","骚扰/true/对方自述的来意"),actions);
+        begin("note");JSONObject note=call("record_intent","other","completed");note.getJSONObject("response").put("id","note");deliver(note);
+        created("finish");JSONObject finish=call("finish_call","spam","completed");finish.getJSONObject("response").put("id","finish");deliver(finish);deliver(finish);
+        assertEquals(List.of("other/false/对方自述的来意","spam/true/对方自述的来意"),actions);
     }
     @Test public void delayedOldCreatedCannotConsumeGuideOrFinishAfterAcknowledgement()throws Exception{
         deliver(SocketVoiceEngine.obj("type","input_audio_buffer.speech_started"));
@@ -847,14 +847,14 @@ public final class RealtimeEventsTest {
         created("old");
         acknowledge("conversation.item.added",1);
         assertEquals(1,sentCount("response.cancel"));assertEquals(1,sentCount("response.create"));
-        JSONObject old=call("finish_call","配送","completed");
+        JSONObject old=call("finish_call","delivery","completed");
         old.getJSONObject("response").put("id","old");deliver(old);
         assertTrue(actions.isEmpty());
         assertEquals("response.create",sent.get(sent.size()-1).getString("type"));
         createdFromLastRequest("new");
-        JSONObject next=call("finish_call","其他","completed");
+        JSONObject next=call("finish_call","other","completed");
         next.getJSONObject("response").put("id","new");deliver(next);
-        assertEquals(List.of("其他/true/对方自述的来意"),actions);
+        assertEquals(List.of("other/true/对方自述的来意"),actions);
         assertEquals(2,sent.stream().filter(e->"response.create".equals(e.optString("type"))).count());
     }
     @Test public void onlyLatestGuideAcknowledgementCanReleaseQueuedReply()throws Exception{
@@ -862,14 +862,14 @@ public final class RealtimeEventsTest {
         assertNotEquals(sent.get(0).getJSONObject("item").getString("id"),sent.get(1).getJSONObject("item").getString("id"));
         acknowledge("conversation.item.created",0);
         deliver(SocketVoiceEngine.obj("type","response.created","response",SocketVoiceEngine.obj("id","old")));
-        JSONObject old=call("finish_call","配送","completed");
+        JSONObject old=call("finish_call","delivery","completed");
         old.getJSONObject("response").put("id","old");deliver(old);
         assertTrue(actions.isEmpty());assertEquals(0,sentCount("response.create"));
         acknowledge("conversation.item.added",1);acknowledge("conversation.item.created",1);
         assertEquals(1,sentCount("response.create"));assertEquals("2",lastRequest().getJSONObject("response").getJSONObject("metadata").getString("guide_generation"));
     }
     @Test public void incompleteOrInvalidToolCannotHangUp()throws Exception{
-        begin("cancelled");JSONObject cancelled=call("finish_call","催收","cancelled");cancelled.getJSONObject("response").put("id","cancelled");deliver(cancelled);
+        begin("cancelled");JSONObject cancelled=call("finish_call","collection","cancelled");cancelled.getJSONObject("response").put("id","cancelled");deliver(cancelled);
         begin("bad");JSONObject bad=call("finish_call","银行","completed");bad.getJSONObject("response").put("id","bad");deliver(bad);
         assertTrue(actions.isEmpty());
     }
@@ -890,7 +890,7 @@ public final class RealtimeEventsTest {
     }
     @Test public void overlappingVadResponseSuppressesToolContinuation()throws Exception{
         deliver(new JSONObject().put("type","response.created").put("response",new JSONObject().put("id","vad")));
-        JSONObject unknown=call("record_intent","其他","completed");unknown.getJSONObject("response").put("id","unknown");deliver(unknown);assertTrue(actions.isEmpty());
+        JSONObject unknown=call("record_intent","other","completed");unknown.getJSONObject("response").put("id","unknown");deliver(unknown);assertTrue(actions.isEmpty());
         assertFalse(session.canCreate());
         deliver(new JSONObject().put("type","response.done").put("response",new JSONObject().put("id","vad").put("status","completed")));
         assertTrue(session.canCreate());
@@ -918,12 +918,12 @@ public final class RealtimeEventsTest {
         assertTrue(engine.closed);assertEquals(1,errors.size());
     }
     @Test public void toolCanMarkCallbackWithoutPostCallSummary()throws Exception{
-        assertTrue(session.dispatch("one","record_intent",new JSONObject().put("category","熟人").put("note","明天回电").put("callback",true)));
+        assertTrue(session.dispatch("one","record_intent",new JSONObject().put("category","contact").put("note","明天回电").put("callback",true)));
         assertEquals(Boolean.TRUE,callbackRequest);
-        assertFalse(session.dispatch("bad","finish_call",new JSONObject().put("category","其他").put("note","x").put("callback","maybe")));
+        assertFalse(session.dispatch("bad","finish_call",new JSONObject().put("category","other").put("note","x").put("callback","maybe")));
     }
     @Test public void explicitNullCallbackAcceptsToolsButStringsAndNumbersDoNot()throws Exception{
-        var args=new JSONObject("{\"category\":\"配送\",\"note\":\"放门口\",\"callback\":null}");
+        var args=new JSONObject("{\"category\":\"delivery\",\"note\":\"放门口\",\"callback\":null}");
         for(Object bad:List.of("false",0)){
             assertFalse(session.dispatch("bad","finish_call",new JSONObject(args.toString()).put("callback",bad)));
         }
@@ -938,6 +938,6 @@ public final class RealtimeEventsTest {
                 .put("item_id","caller").put("delta","您的"));
         deliver(new JSONObject().put("type","conversation.item.input_audio_transcription.completed")
                 .put("item_id","caller").put("transcript","您的外卖到了。"));
-        assertEquals("来电　您的外卖到了。\n代接　放门口就好，谢谢。",captions);
+        assertEquals("Caller　您的外卖到了。\nAssistant　放门口就好，谢谢。",captions);
     }
 }

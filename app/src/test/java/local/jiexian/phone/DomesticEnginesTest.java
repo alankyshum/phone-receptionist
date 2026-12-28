@@ -25,9 +25,9 @@ public class DomesticEnginesTest {
         assertTrue(Config.isValidUrl("https://api.xiaomimimo.com/v1"));
         assertTrue(Config.isValidUrl("wss://dashscope.aliyuncs.com/api-ws/v1/realtime"));
         assertFalse(Config.isValidUrl("https://bad host"));
-        assertEquals("阿里云百炼",Config.providerDisplayName(Config.QWEN));
-        assertEquals("字节豆包",Config.providerDisplayName(Config.DOUBAO));
-        assertEquals("小米 MiMo",Config.providerDisplayName(Config.MIMO));
+        assertEquals("Alibaba Cloud Model Studio",Config.providerDisplayName(Config.QWEN));
+        assertEquals("ByteDance Doubao",Config.providerDisplayName(Config.DOUBAO));
+        assertEquals("Xiaomi MiMo",Config.providerDisplayName(Config.MIMO));
         assertTrue(Config.voices(Config.QWEN).length>=4);
         assertTrue(Config.voices(Config.DOUBAO).length>=4);
         assertTrue(Config.voices(Config.MIMO).length>=4);
@@ -110,10 +110,10 @@ public class DomesticEnginesTest {
     @Test public void quickChipsSupportsMainlandChatEndpointsAndPayloads()throws Exception{
         assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",QuickChips.chatEndpoint(null,Config.QWEN));
         assertEquals("https://api.xiaomimimo.com/v1/chat/completions",QuickChips.chatEndpoint(null,Config.MIMO));
-        JSONObject qwen=QuickChips.chatPayload(null,Config.QWEN,"来电　你好");
+        JSONObject qwen=QuickChips.chatPayload(null,Config.QWEN,"Caller　你好");
         assertEquals(Config.QWEN_CHAT_MODEL,qwen.getString("model"));
         assertFalse(qwen.getBoolean("enable_thinking"));
-        JSONObject mimo=QuickChips.chatPayload(null,Config.MIMO,"来电　你好");
+        JSONObject mimo=QuickChips.chatPayload(null,Config.MIMO,"Caller　你好");
         assertEquals(Config.MIMO_MODEL,mimo.getString("model"));
     }
 
@@ -182,14 +182,14 @@ public class DomesticEnginesTest {
 
     @Test public void instantPrewarmRefinesCallerContextWithoutReconnectingSocket(){
         var sel=new VoiceEngine.Selection(Config.OPENAI,Config.DEFAULT_MODEL,"marin");
-        var pending=new VoiceEngine.CallSettings(sel,"cipher","规则","你好","尚未确定","https://relay.example/v1","","");
-        var resolved=new VoiceEngine.CallSettings(sel,"cipher","规则","你好","陌生来电","https://relay.example/v1","","");
+        var pending=new VoiceEngine.CallSettings(sel,"cipher","规则","你好","not yet determined","https://relay.example/v1","","");
+        var resolved=new VoiceEngine.CallSettings(sel,"cipher","规则","你好","unknown caller","https://relay.example/v1","","");
         var callsLog=new java.util.ArrayList<String>();
         var engineRef=new OpenAiLiveEngine[1];
         CallStartup first=CallStartup.prepare(null,pending,s->{
             OpenAiLiveEngine e=new OpenAiLiveEngine(null,new VoiceEngine.Events(){
                 public void ready(){} public void failed(String m){}
-            },"尚未确定",sel){
+            },"not yet determined",sel){
                 @Override public void open(int ms,String k){callsLog.add("open");}
                 @Override public void close(){callsLog.add("close");}
             };
@@ -201,15 +201,15 @@ public class DomesticEnginesTest {
         CallStartup second=CallStartup.prepare(first,resolved,s->{callsLog.add("recreate");return engineRef[0];});
         assertSame(first,second);
         assertEquals(List.of("open"),callsLog);
-        assertEquals("陌生来电",engineRef[0].currentCallerContext());
-        assertTrue(engineRef[0].openingRequest().contains("陌生来电"));
+        assertEquals("unknown caller",engineRef[0].currentCallerContext());
+        assertTrue(engineRef[0].openingRequest().contains("unknown caller"));
     }
 
     @Test public void clearedPreviewBaseUrlUsesOfficialEndpointInsteadOfSavedRelay(){
         var sel=new VoiceEngine.Selection(Config.QWEN,Config.QWEN_MODEL,"Cherry");
         QwenRealtimeEngine engine=new QwenRealtimeEngine(null,new VoiceEngine.Events(){
             public void ready(){} public void failed(String m){}
-        },"音色试听",sel){
+        },"Voice preview",sel){
             @Override public void open(int ms,String key){}
         };
         engine.callSettings=new VoiceEngine.CallSettings(sel,"k","r","g","c","wss://old-relay.example/ws","","");
@@ -219,14 +219,14 @@ public class DomesticEnginesTest {
     }
 
     @Test public void doubaoClosingFilterRejectsNegationsQuestionsAndContacts(){
-        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("请您先别挂电话，手机号后两位是多少？","陌生来电"));
-        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("您不要挂断，我帮您记一下","陌生来电"));
-        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("不需要客气，谢谢您告诉我","陌生来电"));
-        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("那我先挂了吗？","陌生来电"));
-        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("好的收到，这边先挂了。","通讯录熟人"));
-        assertTrue(DoubaoLiveEngine.isExplicitClosingReply("不需要，谢谢，再见。","陌生来电"));
-        assertTrue(DoubaoLiveEngine.isExplicitClosingReply("好的记下了，这边先挂了哈！","陌生来电"));
-        assertTrue(DoubaoLiveEngine.isExplicitClosingReply("请不要再打过来了。","陌生来电"));
+        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("请您先别挂电话，手机号后两位是多少？","unknown caller"));
+        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("您不要挂断，我帮您记一下","unknown caller"));
+        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("不需要客气，谢谢您告诉我","unknown caller"));
+        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("那我先挂了吗？","unknown caller"));
+        assertFalse(DoubaoLiveEngine.isExplicitClosingReply("好的收到，这边先挂了。","saved contact"));
+        assertTrue(DoubaoLiveEngine.isExplicitClosingReply("不需要，谢谢，再见。","unknown caller"));
+        assertTrue(DoubaoLiveEngine.isExplicitClosingReply("好的记下了，这边先挂了哈！","unknown caller"));
+        assertTrue(DoubaoLiveEngine.isExplicitClosingReply("请不要再打过来了。","unknown caller"));
     }
 
     @Test public void qwenDropsCancelledResponseAudioAndBlocksPreGuideStaleFinish()throws Exception{
@@ -241,7 +241,7 @@ public class DomesticEnginesTest {
                 if(fin)finishes.add(id);
                 return true;
             }
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override boolean send(JSONObject event){return true;}
         };
         engine.handle(new JSONObject("{\"type\":\"session.updated\"}"));
@@ -269,7 +269,7 @@ public class DomesticEnginesTest {
                 if(fin)finishes.add(id);
                 return true;
             }
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override boolean send(JSONObject event){return true;}
         };
         engine.handle(new JSONObject("{\"type\":\"session.updated\"}"));
@@ -292,7 +292,7 @@ public class DomesticEnginesTest {
                 if(fin)finishes.add(id);
                 return true;
             }
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override boolean send(JSONObject event){return true;}
         };
         engine.handle(new JSONObject("{\"type\":\"session.updated\"}"));
@@ -315,7 +315,7 @@ public class DomesticEnginesTest {
                 if(fin)finishes.add(id);
                 return true;
             }
-        },"陌生来电",sel);
+        },"unknown caller",sel);
         var wsField=DoubaoLiveEngine.class.getDeclaredField("activeSocket");
         wsField.setAccessible(true);
         wsField.set(engine,java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -349,7 +349,7 @@ public class DomesticEnginesTest {
         MimoVoiceEngine engine=new MimoVoiceEngine(null,new VoiceEngine.Events(){
             public void ready(){} public void failed(String m){}
             public int interrupt(){interrupts[0]++;return 0;}
-        },"陌生来电",sel);
+        },"unknown caller",sel);
         engine.ready=true;
         byte[] loud=new byte[1920];
         for(int i=0;i<loud.length;i+=2){loud[i]=(byte)0xE8;loud[i+1]=0x03;}
@@ -365,7 +365,7 @@ public class DomesticEnginesTest {
         var sel=new VoiceEngine.Selection(Config.GEMINI,Config.GEMINI_MODEL,"Aoede");
         GeminiLiveEngine engine=new GeminiLiveEngine(null,new VoiceEngine.Events(){
             public void ready(){} public void failed(String m){}
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override boolean send(JSONObject event){return true;}
         };
         engine.handle(new JSONObject("{\"setupComplete\":{}}"));
@@ -400,8 +400,8 @@ public class DomesticEnginesTest {
         var sel=new VoiceEngine.Selection(Config.MIMO,Config.MIMO_MODEL,"mimo_default");
         MimoVoiceEngine engine=new MimoVoiceEngine(null,new VoiceEngine.Events(){
             public void ready(){} public void failed(String m){}
-        },"陌生来电",sel);
-        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","你好","陌生来电","","","");
+        },"unknown caller",sel);
+        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","你好","unknown caller","","","");
         assertEquals(MimoVoiceEngine.DEFAULT_BASE,engine.resolvedBaseUrl(MimoVoiceEngine.DEFAULT_BASE));
     }
 
@@ -468,7 +468,7 @@ public class DomesticEnginesTest {
                 if(fin)finishes.add(note);
                 return true;
             }
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override String transcribeSegment(byte[] pcm16k){
                 String next=asrQueue.poll();
                 return next==null?"":next;
@@ -489,7 +489,7 @@ public class DomesticEnginesTest {
                 if(onComplete!=null)onComplete.run();
             }
         };
-        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","您好，请问哪位？","陌生来电","","","");
+        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","您好，请问哪位？","unknown caller","","","");
         engine.ready=true;
         engine.speak("开场");
 
@@ -554,7 +554,7 @@ public class DomesticEnginesTest {
             public void ready(){}
             public void failed(String m){fail("unexpected fail: "+m);}
             public void play(byte[] pcm,String cmd){playedChunks.add(pcm);}
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override String transcribeSegment(byte[] pcm16k){
                 String next=asrQueue.poll();
                 return next==null?"":next;
@@ -600,7 +600,7 @@ public class DomesticEnginesTest {
                 return new okio.Buffer().writeUtf8("data: {\"choices\":[{\"delta\":{\"audio\":{\"data\":\""+audibleB64+"\"}}}]}\ndata: [DONE]\n");
             }
         };
-        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","您好","陌生来电","","","");
+        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","您好","unknown caller","","","");
         engine.ready=true;
         engine.speak("开场");
         var ttsWorkerField=MimoVoiceEngine.class.getDeclaredField("ttsWorker");
@@ -654,7 +654,7 @@ public class DomesticEnginesTest {
             public void play(byte[] pcm,String cmd){
                 if(cmd==null || cmd.isEmpty())playedChunks.add(pcm);
             }
-        },"陌生来电",sel){
+        },"unknown caller",sel){
             @Override String transcribeSegment(byte[] pcm16k){return "请问有人吗";}
             @Override JSONObject requestChatCompletion(JSONArray msgs)throws Exception{
                 return new JSONObject("{\"content\":\"我在听，您请说\"}");
@@ -667,7 +667,7 @@ public class DomesticEnginesTest {
                 return true;
             }
         };
-        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","您好","陌生来电","","","");
+        engine.callSettings=new VoiceEngine.CallSettings(sel,"cipher","规则","您好","unknown caller","","","");
         engine.ready=true;
 
         byte[] loud=new byte[1920];

@@ -80,7 +80,9 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         String instructions=instructions();
         JSONObject input=obj("format",pcm,"turn_detection",JSONObject.NULL);
         if(!events.preview()){
-            input.put("transcription",obj("model","gpt-4o-mini-transcribe","language","zh"));
+            JSONObject transcription=obj("model","gpt-4o-mini-transcribe");
+            if(!language().transcriptionHint().isEmpty())transcription.put("language",language().transcriptionHint());
+            input.put("transcription",transcription);
             input.put("turn_detection",turnDetection(legacyVad));
         }
         String safeVoice=Config.compatibleVoice(Config.OPENAI,selected.model(),selected.voice());
@@ -102,7 +104,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
     public void speak(String instruction) {
         try{
             if(send(message(instruction))){requestTurn();flushReply();}
-        }catch(JSONException e){fail("无法建立开场消息");}
+        }catch(JSONException e){fail("Could not create the opening message");}
     }
     private static JSONObject message(String text)throws JSONException{
         return obj("type","conversation.item.create","item",obj("type","message","role","user",
@@ -111,7 +113,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
     @Override public boolean promptSilence(int attempt){
         if(!canCreate() || needsGuideReply() || needsTurnReply)return false;
         try{
-            if(!send(message(silencePrompt(attempt))))return false;
+            if(!send(message(silencePrompt(attempt,language()))))return false;
             String command="silence-response-"+(++silenceSequence);
             if(!createReply(command,false))return false;
             silenceRequest=command;
@@ -120,7 +122,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
     }
     public boolean guide(String text){
         try{
-            JSONObject request=message(guidePrompt(text));
+            JSONObject request=message(guidePrompt(text,language()));
             String itemId="guide-"+(guideSequence+1);
             request.put("event_id",itemId);
             request.getJSONObject("item").put("id",itemId);
@@ -184,7 +186,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         if(pcm.length==0)return;
         try{
             if(!send(obj("type","input_audio_buffer.append","audio",java.util.Base64.getEncoder().encodeToString(pcm))))return;
-        }catch(JSONException e){main.post(()->fail("发送音频失败"));return;}
+        }catch(JSONException e){main.post(()->fail("Could not send audio"));return;}
         boolean wasLive=liveBargeIn();
         for(int i=0;i<pcm.length;i+=2){
             frameEnergy+=Math.abs((short)((pcm[i]&255)|(pcm[i+1]<<8)));
@@ -195,7 +197,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         }
         if(!live){replayEndFrame=frameCount;replayedSamples=(long)frameCount*480+frameSamples;}
         else if(!wasLive && liveBargeIn())postLiveContinuation(()->{
-            try{applyBargeIn();}catch(Exception e){fail("电话播放中断失败");}
+            try{applyBargeIn();}catch(Exception e){fail("Could not interrupt phone playback");}
         });
     }
     void postLiveContinuation(Runnable action){main.post(action);}
@@ -284,8 +286,8 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         if(id.isEmpty())return;
         Speaker before=transcript.get(id);
         String text=append && before!=null?before.words+words:words;
-        if(!words.isBlank() && !role.equals("机主指导") && (before==null || !text.equals(before.words)))
-            events.transcriptActivity(role.equals("来电"),command);
+        if(!words.isBlank() && !role.equals("You") && (before==null || !text.equals(before.words)))
+            events.transcriptActivity(role.equals("Caller"),command);
         transcript.put(id,new Speaker(role,text));
         publishTranscript();
     }
@@ -293,9 +295,9 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         StringBuilder all=new StringBuilder();lastCaller="";
         for(Speaker s:transcript.values()){
             if(s.words.isBlank())continue;
-            if(s.label.equals("来电"))lastCaller=s.words;
+            if(s.label.equals("Caller"))lastCaller=s.words;
             if(all.length()>0)all.append('\n');
-            all.append(s.label).append("　").append(s.words);
+            all.append(s.label).append("\u3000").append(s.words);
         }
         events.captions(all.toString(),lastCaller);
     }
@@ -320,7 +322,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
                 if(guide!=null){
                     confirmedGuide=Math.max(confirmedGuide,guide.sequence());
                     resumeConversation();
-                    line(item,"机主指导",guide.text(),false);
+                    line(item,"You",guide.text(),false);
                     if(closed)return;
                     stopResponses(true);
                     events.guideAccepted(guide.text());
@@ -358,21 +360,21 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
                 }else handleError(error);
             }
             case "input_audio_buffer.speech_stopped","input_audio_buffer.committed" -> {
-                if(type.endsWith("committed") && !transcript.containsKey(id))line(id,"来电","",false);
+                if(type.endsWith("committed") && !transcript.containsKey(id))line(id,"Caller","",false);
                 speechEnded(id,e.optLong("audio_end_ms",-1),type.endsWith("committed"));
                 flushReply();
             }
             case "conversation.item.input_audio_transcription.delta","conversation.item.input_audio_transcription.completed" -> {
                 boolean delta=type.endsWith(".delta");
                 String words=e.optString(delta?"delta":"transcript");
-                line(id,"来电",words,delta);
+                line(id,"Caller",words,delta);
                 if(!words.isBlank() && queueTranscriptTurn(callerTurns.get(id)))flushReply();
             }
             case "response.output_audio_transcript.delta","response.output_audio_transcript.done" -> {
                 ResponseState state=outputResponse(e,id);
                 if(state==null || state.cancelled)break;
                 boolean delta=type.endsWith(".delta");
-                line(id,"代接",delta?e.optString("delta"):e.optString("transcript"),delta,state.silenceCommand);
+                line(id,"Assistant",delta?e.optString("delta"):e.optString("transcript"),delta,state.silenceCommand);
             }
             case "response.output_audio.delta" -> {
                 ResponseState state=outputResponse(e,id);
@@ -457,7 +459,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
                 flushReply();
             }else if(rejected.guided()){
                 if(rejected.turn()==turnSequence && rejected.generation()==confirmedGuide)needsTurnReply=false;
-                rejectGuide(rejected.generation(),"指导已送达，但未能生成回复 · "+reason);
+                rejectGuide(rejected.generation(),"Guidance delivered, but no reply was generated · "+reason);
                 flushReply();
             }else if(rejected.generation()!=confirmedGuide || rejected.turn()!=turnSequence){
                 flushReply();
@@ -466,7 +468,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         }
         Guide rejected=pendingGuides.remove(event);
         if(rejected!=null){
-            events.guideRejected("机主指导未送达 · "+reason,rejected.text());
+            events.guideRejected("Your guidance was not delivered · "+reason,rejected.text());
             releaseDeferred();flushReply();return;
         }
         if(event.startsWith("reply-") || event.startsWith("guide-") || (ready && recoverable(reason)))return;
@@ -492,29 +494,29 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         if(reply.cancelled){
             if(items!=null)applyTools(batch);
             if(reply.firstVoicedByte<0)rejectUnheardSilence(reply);
-            if(events.preview() && reply.generation>=0)fail("试听生成未完成（"+status+"）");
+            if(events.preview() && reply.generation>=0)fail("Preview generation did not finish ("+status+")");
             return;
         }
         if(events.preview()){
-            if(status.equals("completed"))events.audioDone();else fail("试听生成未完成（"+status+"）");
+            if(status.equals("completed"))events.audioDone();else fail("Preview generation did not finish ("+status+")");
             return;
         }
         if(!reply.silenceCommand.isEmpty()){
             // After audible output the monitor has already committed this command.
             if(reply.firstVoicedByte<0)rejectUnheardSilence(reply);
-            if(status.equals("failed"))android.util.Log.w("ReceptionistVoice","静音追问生成失败");
+            if(status.equals("failed"))android.util.Log.w("ReceptionistVoice","Silence follow-up generation failed");
             return;
         }
         if(status.equals("incomplete")){
             // Creation consumed this turn. A queued turn here belongs to newer input.
             JSONObject details=response.optJSONObject("status_details");
             String reason=details==null?"incomplete":details.optString("reason","incomplete");
-            if(reply.guided)rejectGuide(reply.generation,"指导回复受限未完成 · "+reason);
+            if(reply.guided)rejectGuide(reply.generation,"Guided reply was cut off · "+reason);
             return;
         }
         if(status.equals("failed")){
             JSONObject detail=response.optJSONObject("status_details"),error=detail==null?null:detail.optJSONObject("error");
-            if(reply.guided)rejectGuide(reply.generation,"本次指导回复生成失败 · "+code(error));
+            if(reply.guided)rejectGuide(reply.generation,"Guided reply failed · "+code(error));
             else handleError(error);
             return;
         }
@@ -539,13 +541,13 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
             if(!item.optString("type").equals("function_call"))continue;
             if(item.optString("call_id").isBlank() || !item.optString("status","completed").equals("completed"))continue;
             if(!handledCalls.add(item.getString("call_id")))continue;
-            String name=item.optString("name"), result="请用有效类别和一两句实际来意调用工具。";
-            if(stale)result="机主已发送更新的指导，旧回复操作已作废";
-            else if(cancelled)result="回复已被来电人实时插话取消";
+            String name=item.optString("name"), result="Call the tool with a valid category and one or two sentences of actual intent.";
+            if(stale)result="The owner sent newer guidance, so the old action is void";
+            else if(cancelled)result="The reply was cancelled because the caller interrupted";
             else try {
                 JSONObject args=new JSONObject(item.getString("arguments"));
                 boolean applied=dispatch(item.getString("call_id"),name,args);
-                result=applied?"已执行":TOOL_NOT_APPLIED;
+                result=toolResult(applied);
                 if(applied && ending && state.guided)settledGuideGeneration=state.generation;
                 if(!ending){requestTurn();continuation=true;}
             }catch(JSONException ignored){}

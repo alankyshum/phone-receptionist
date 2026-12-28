@@ -13,22 +13,22 @@ public class DeepSeekSummaryTest {
     }
     @Test public void realTimeRedLineClassificationsCannotBeReplaced(){
         for(String category:SocketVoiceEngine.CATEGORIES)
-            assertEquals(category.equals("催收") || category.equals("骚扰")?category:"熟人",Records.summaryCategory(category,"熟人"));
+            assertEquals(category.equals("collection") || category.equals("spam")?category:"contact",Records.summaryCategory(category,"contact"));
     }
     @Test public void diagnosticsDistinguishAuthenticationAndModelErrors(){
-        for(int status:new int[]{401,403})assertTrue(DeepSeekSummary.httpFailure(status).contains("鉴权"));
-        for(int status:new int[]{400,404})assertTrue(DeepSeekSummary.httpFailure(status).contains("模型"));
+        for(int status:new int[]{401,403})assertTrue(DeepSeekSummary.httpFailure(status).contains("Authentication"));
+        for(int status:new int[]{400,404})assertTrue(DeepSeekSummary.httpFailure(status).contains("Model"));
     }
     private String reply(JSONObject summary)throws Exception{
         return obj("choices",new JSONArray().put(obj("message",obj("content",summary.toString())))).toString();
     }
     @Test public void successfulSummarySeparatesCallbackFromNote()throws Exception{
-        var result=DeepSeekSummary.parse(reply(obj("category","其他","note","明天下午再联系","callback",true)));
-        assertEquals(new DeepSeekSummary.Summary("其他","明天下午再联系",true),result);
+        var result=DeepSeekSummary.parse(reply(obj("category","other","note","明天下午再联系","callback",true)));
+        assertEquals(new DeepSeekSummary.Summary("other","明天下午再联系",true),result);
     }
     @Test public void invalidOutputsPreserveOriginal()throws Exception{
         for(String invalid:new String[]{"bad","{}","{\"choices\":[]}",reply(obj("category","营销","note","x","callback",true)),
-            reply(obj("category","配送","note"," ","callback",false)),reply(obj("category","配送","note","x","callback","false"))})
+            reply(obj("category","delivery","note"," ","callback",false)),reply(obj("category","delivery","note","x","callback","false"))})
                 assertNull(DeepSeekSummary.parse(invalid));
     }
 }

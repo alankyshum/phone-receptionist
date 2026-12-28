@@ -20,7 +20,9 @@ public final class SettingsActivity extends Screen {
     private final List<ProviderFields> liveFields=new ArrayList<>();
     private ProviderFields openAi,qwen,doubao,mimo,gemini,deepSeek;
     private int selectedIndex;
-    private EditText greeting,rules;
+    private EditText ownerName,greeting,greetingCantonese,rules;
+    private int callLimit;
+    private final List<TextView> limitChips=new ArrayList<>();
     private int delaySec;
     private TextView delayValue;
     private SeekBar delayBar;
@@ -29,47 +31,42 @@ public final class SettingsActivity extends Screen {
     private VoiceEngine probe;
     private VoicePreview preview;
     private ProviderFields previewFields;
-    private PrivateUpdater updater;
-    private PrivateUpdater.UpdateManifest availableUpdate;
-    private final PrivateUpdater.CommitListener commitListener=this::onCommitFallbackResult;
-    private TextView updateStatus;
-    private Button checkUpdateBtn,applyUpdateBtn,openDownloadsBtn;
 
     /** Display text for a voice chip. Only the label carries the note; the stored value stays the bare id. */
     static String voiceLabel(String provider,String id){
         if(Config.OPENAI.equals(provider)){
-            if("bailin".equals(id))return "bailin · 中文女声";
-            if("tanyang".equals(id))return "tanyang · 中文男声";
-            if("marin".equals(id))return "marin · 推荐女声";
-            if("cedar".equals(id))return "cedar · 推荐男声";
-            if("stone".equals(id))return "stone · 沉稳男声";
-            if("pearl".equals(id))return "pearl · 清亮柔和";
-            if("willow".equals(id))return "willow · 温婉松弛";
-            if("vesper".equals(id))return "vesper · 低沉磁性";
-            if("senda".equals(id))return "senda · 西语女声";
-            if("lino".equals(id))return "lino · 西语男声";
-            if("aabha".equals(id))return "aabha · 印英女声";
-            if("sandeul".equals(id))return "sandeul · 韩语";
-            if("yaz".equals(id))return "yaz · 土语女声";
-            if("orkun".equals(id))return "orkun · 土语男声";
-            if("yomna".equals(id))return "yomna · 阿语女声";
-            if("nader".equals(id))return "nader · 阿语男声";
+            if("bailin".equals(id))return "bailin · Mandarin female";
+            if("tanyang".equals(id))return "tanyang · Mandarin male";
+            if("marin".equals(id))return "marin · female (recommended)";
+            if("cedar".equals(id))return "cedar · male (recommended)";
+            if("stone".equals(id))return "stone · steady male";
+            if("pearl".equals(id))return "pearl · bright, soft female";
+            if("willow".equals(id))return "willow · relaxed female";
+            if("vesper".equals(id))return "vesper · deep male";
+            if("senda".equals(id))return "senda · Spanish female";
+            if("lino".equals(id))return "lino · Spanish male";
+            if("aabha".equals(id))return "aabha · Indian English female";
+            if("sandeul".equals(id))return "sandeul · Korean";
+            if("yaz".equals(id))return "yaz · Turkish female";
+            if("orkun".equals(id))return "orkun · Turkish male";
+            if("yomna".equals(id))return "yomna · Arabic female";
+            if("nader".equals(id))return "nader · Arabic male";
         }else if(Config.QWEN.equals(provider)){
-            if("Cherry".equals(id))return "Cherry · 温柔女声";
-            if("Serena".equals(id))return "Serena · 亲切知性";
-            if("Ethan".equals(id))return "Ethan · 自然男声";
-            if("Chelsie".equals(id))return "Chelsie · 甜美轻快";
-            if("Tina".equals(id))return "Tina · 利落女声";
+            if("Cherry".equals(id))return "Cherry · gentle female";
+            if("Serena".equals(id))return "Serena · warm female";
+            if("Ethan".equals(id))return "Ethan · natural male";
+            if("Chelsie".equals(id))return "Chelsie · sweet, lively female";
+            if("Tina".equals(id))return "Tina · crisp female";
         }else if(Config.DOUBAO.equals(provider)){
-            if("zh_female_vv_jupiter_bigtts".equals(id))return "灵动女声 VV";
-            if("zh_female_xiaohe_jupiter_bigtts".equals(id))return "亲切女声 小何";
-            if("zh_male_yunzhou_jupiter_bigtts".equals(id))return "沉稳男声 云舟";
-            if("zh_male_xiaotian_jupiter_bigtts".equals(id))return "清亮男声 小天";
+            if("zh_female_vv_jupiter_bigtts".equals(id))return "VV · lively female";
+            if("zh_female_xiaohe_jupiter_bigtts".equals(id))return "Xiaohe · friendly female";
+            if("zh_male_yunzhou_jupiter_bigtts".equals(id))return "Yunzhou · steady male";
+            if("zh_male_xiaotian_jupiter_bigtts".equals(id))return "Xiaotian · bright male";
         }else if(Config.MIMO.equals(provider)){
-            if("mimo_default".equals(id))return "mimo_default · 小米默认";
-            if("default_zh".equals(id))return "default_zh · 中文女声";
-            if("Chloe".equals(id))return "Chloe · 活泼明亮";
-            if("default_en".equals(id))return "default_en · 英文女声";
+            if("mimo_default".equals(id))return "mimo_default · MiMo default";
+            if("default_zh".equals(id))return "default_zh · Chinese female";
+            if("Chloe".equals(id))return "Chloe · lively female";
+            if("default_en".equals(id))return "default_en · English female";
         }
         return id;
     }
@@ -92,8 +89,8 @@ public final class SettingsActivity extends Screen {
             box=column();parent.addView(box,wide());
 
             if(Config.DOUBAO.equals(provider)){
-                fieldTitle(box,"App ID（火山控制台获取）");
-                appId=input(box,"填写 App ID",config.appId(provider),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                fieldTitle(box,"App ID (from the Volcano Engine console)");
+                appId=input(box,"Enter the App ID",config.appId(provider),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                 fieldTitle(box,"Access Key / Token");
             }else{
                 appId=null;
@@ -105,34 +102,34 @@ public final class SettingsActivity extends Screen {
             secret.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
             secret.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
             keyRow.addView(secret,weight(1));gap(keyRow,6);
-            clear=small(keyRow,"清除密钥",Tone.GHOST,this::confirmForget);clear.setTextColor(RED);
+            clear=small(keyRow,"Clear key",Tone.GHOST,this::confirmForget);clear.setTextColor(RED);
             keyHint();
 
             if(Config.DOUBAO.equals(provider)){
-                fieldTitle(box,"Resource ID（一般保持默认即可）");
+                fieldTitle(box,"Resource ID (usually keep the default)");
                 resourceId=input(box,Config.DOUBAO_RESOURCE_ID,config.resourceId(provider),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             }else resourceId=null;
 
-            fieldTitle(box,"模型");
-            model=input(box,"模型名称",config.model(provider),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            fieldTitle(box,"Model");
+            model=input(box,"Model name",config.model(provider),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             switch(provider){
                 case Config.OPENAI -> {
-                    presets.add(new String[]{"全双工旗舰 "+Config.DEFAULT_MODEL,Config.DEFAULT_MODEL});
-                    presets.add(new String[]{"稳定版 "+Config.LIVE_11_MODEL,Config.LIVE_11_MODEL});
-                    presets.add(new String[]{"旧版兼容 "+Config.REALTIME_MODEL,Config.REALTIME_MODEL});
+                    presets.add(new String[]{"Full-duplex flagship "+Config.DEFAULT_MODEL,Config.DEFAULT_MODEL});
+                    presets.add(new String[]{"Stable "+Config.LIVE_11_MODEL,Config.LIVE_11_MODEL});
+                    presets.add(new String[]{"Legacy compatible "+Config.REALTIME_MODEL,Config.REALTIME_MODEL});
                 }
                 case Config.QWEN -> {
                     presets.add(new String[]{"Qwen3.8 Omni Flash",Config.QWEN_MODEL});
                     presets.add(new String[]{"Qwen Omni Turbo","qwen-omni-turbo-realtime-latest"});
                 }
                 case Config.DOUBAO -> {
-                    presets.add(new String[]{"豆包端到端 1.2.1.1",Config.DOUBAO_MODEL});
+                    presets.add(new String[]{"Doubao end-to-end 1.2.1.1",Config.DOUBAO_MODEL});
                 }
                 case Config.MIMO -> {
                     presets.add(new String[]{"MiMo-V2.6 Flash",Config.MIMO_MODEL});
                     presets.add(new String[]{"MiMo-V2.6 Pro","mimo-v2.6-pro"});
                 }
-                case Config.GEMINI -> presets.add(new String[]{"恢复默认模型",Config.GEMINI_MODEL});
+                case Config.GEMINI -> presets.add(new String[]{"Restore default model",Config.GEMINI_MODEL});
             }
             if(!presets.isEmpty()){
                 Flow chips=flow(box,8,8);
@@ -153,26 +150,26 @@ public final class SettingsActivity extends Screen {
             if(live){
                 String savedUrl=config.baseUrl(provider);
                 LinearLayout urlWrap=column();
-                TextView urlToggle=small(box,savedUrl.isEmpty()?"▸ 自定义接口地址 / 中转站（可选）":"▾ 自定义接口地址（已填写）",Tone.GHOST,null);
+                TextView urlToggle=small(box,savedUrl.isEmpty()?"▸ Custom endpoint / relay (optional)":"▾ Custom endpoint (set)",Tone.GHOST,null);
                 ((LinearLayout.LayoutParams)urlToggle.getLayoutParams()).topMargin=dp(10);
                 String urlHint=switch(provider){
-                    case Config.QWEN -> "默认官方，可填 wss://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime";
-                    case Config.DOUBAO -> "默认 wss://openspeech.bytedance.com/api/v3/realtime/dialogue";
-                    case Config.MIMO -> "默认 https://api.xiaomimimo.com/v1";
-                    case Config.GEMINI -> "默认官方 wss://generativelanguage.googleapis.com/...";
-                    default -> "默认官方 wss://...，可填兼容中转站地址";
+                    case Config.QWEN -> "Official by default; or wss://<WorkspaceId>.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime";
+                    case Config.DOUBAO -> "Default wss://openspeech.bytedance.com/api/v3/realtime/dialogue";
+                    case Config.MIMO -> "Default https://api.xiaomimimo.com/v1";
+                    case Config.GEMINI -> "Official by default: wss://generativelanguage.googleapis.com/...";
+                    default -> "Official wss://... by default; a compatible relay URL also works";
                 };
                 baseUrl=input(urlWrap,urlHint,savedUrl,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
                 urlWrap.setVisibility(savedUrl.isEmpty()?View.GONE:View.VISIBLE);
                 urlToggle.setOnClickListener(v->{
                     boolean show=urlWrap.getVisibility()!=View.VISIBLE;
                     urlWrap.setVisibility(show?View.VISIBLE:View.GONE);
-                    urlToggle.setText(show?"▾ 收起自定义接口地址":"▸ 自定义接口地址 / 中转站（可选）");
+                    urlToggle.setText(show?"▾ Hide custom endpoint":"▸ Custom endpoint / relay (optional)");
                 });
                 box.addView(urlWrap,wide());
 
-                fieldTitle(box,"音色");
-                if(Config.OPENAI.equals(provider))note(box,"1.2 原生中文推荐试听 bailin / tanyang，通用推荐 marin / cedar / stone。");
+                fieldTitle(box,"Voice");
+                if(Config.OPENAI.equals(provider))note(box,"marin and cedar are recommended. Preview a voice before using it.");
                 String[] options=Config.voices(provider);
                 String saved=config.voice(provider);
                 voice=Arrays.asList(options).contains(saved)?saved:options[0];
@@ -186,13 +183,13 @@ public final class SettingsActivity extends Screen {
                 }
                 if(Config.OPENAI.equals(provider)){
                     live12Box=column();
-                    fieldTitle(live12Box,"接话积极度（gpt-live-1.2 专属）");
+                    fieldTitle(live12Box,"Reply eagerness (gpt-live-1.2 only)");
                     eagerness=config.speechEagerness();
                     Flow eagerFlow=flow(live12Box,8,8);
                     String[][] eagerOpts={
-                            {"low","稳重防抢话 · low"},
-                            {"medium","均衡自然 · medium"},
-                            {"high","敏捷快接 · high"}
+                            {"low","Patient · low"},
+                            {"medium","Balanced · medium"},
+                            {"high","Quick · high"}
                     };
                     for(String[] opt:eagerOpts){
                         String val=opt[0];
@@ -204,9 +201,9 @@ public final class SettingsActivity extends Screen {
                         eagernessChips.add(c);
                     }
                     markEagerness();
-                    note(live12Box,"报取件码或长号码建议选稳重或均衡，避免对方停顿喘气时过早插话。");
-                    includeAudio=switchRow(live12Box,"原声辅助后台判别（1.2 专属）",
-                            "将来电原声同步传给后台委托模型，更准识别 AI 推销腔与催收语气",null);
+                    note(live12Box,"For pickup codes or long numbers choose Patient or Balanced, so the assistant doesn't jump in during pauses.");
+                    includeAudio=switchRow(live12Box,"Send caller audio to the delegate (1.2 only)",
+                            "Sends the caller's audio to the delegate model to better recognise robocalls and collection tone",null);
                     includeAudio.setChecked(config.includeInputAudio());
                     box.addView(live12Box,wide());
                 }else{
@@ -215,9 +212,9 @@ public final class SettingsActivity extends Screen {
                 }
                 markVoices();
                 LinearLayout actions=row(box);((LinearLayout.LayoutParams)actions.getLayoutParams()).topMargin=dp(16);
-                listen=button(null,"▶ 试听当前音色",Tone.TONAL,()->togglePreview(this));
+                listen=button(null,"▶ Preview this voice",Tone.TONAL,()->togglePreview(this));
                 actions.addView(listen,weight(1));gap(actions,10);
-                Button test=button(null,"保存并测试连接",Tone.PRIMARY,SettingsActivity.this::testVoice);
+                Button test=button(null,"Save and test connection",Tone.PRIMARY,SettingsActivity.this::testVoice);
                 actions.addView(test,weight(1));
             }else{
                 baseUrl=null;
@@ -253,31 +250,31 @@ public final class SettingsActivity extends Screen {
             }
         }
         void confirmForget(){
-            new AlertDialog.Builder(SettingsActivity.this).setTitle("清除密钥")
-                    .setMessage("清除本机已加密保存的 "+Config.providerDisplayName(provider)+" 密钥？清除后需重新填写才能使用。")
-                    .setNegativeButton("取消",null)
-                    .setPositiveButton("清除",(d,w)->{
+            new AlertDialog.Builder(SettingsActivity.this).setTitle("Clear key")
+                    .setMessage("Remove the encrypted "+Config.providerDisplayName(provider)+" key saved on this phone? You will need to enter it again.")
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Remove",(d,w)->{
                         config.forgetKey(provider);secret.setText("");keyHint();
                         if(provider.equals(Config.DEEPSEEK) && !config.summaryEnabled())summary.setChecked(false);
                     }).show();
         }
         void keyHint(){
             boolean saved=config.hasKey(provider);
-            secret.setHint(saved?"已加密保存 · 输入新密钥可替换":"在此粘贴本机密钥");
+            secret.setHint(saved?"Saved and encrypted · type a new key to replace it":"Paste your key here");
             clear.setVisibility(saved?View.VISIBLE:View.GONE);
         }
         boolean valid(){
             if(Config.DOUBAO.equals(provider) && appId!=null && appId.getText().toString().isBlank()){
-                appId.setError("请填写豆包 App ID");return false;
+                appId.setError("Enter the Doubao App ID");return false;
             }
             if(baseUrl!=null){
                 String rawUrl=baseUrl.getText().toString().trim();
                 if(!rawUrl.isEmpty() && !Config.isValidUrl(rawUrl)){
-                    baseUrl.setError("请输入合法的 https:// 或 wss:// 地址");return false;
+                    baseUrl.setError("Enter a valid https:// or wss:// URL");return false;
                 }
             }
             if(!model.getText().toString().isBlank())return true;
-            model.setError("请填写模型名");return false;
+            model.setError("Enter a model name");return false;
         }
         boolean hasKey(){return config.hasKey(provider) || !secret.getText().toString().isBlank();}
         boolean hasCredentials(){
@@ -287,7 +284,7 @@ public final class SettingsActivity extends Screen {
         boolean stage(SharedPreferences.Editor edit){
             String key=secret.getText().toString().trim();
             if(!key.isEmpty()){
-                try{config.stageKey(edit,provider,key);}catch(Exception error){secret.setError("密钥保存失败");return false;}
+                try{config.stageKey(edit,provider,key);}catch(Exception error){secret.setError("Could not save the key");return false;}
             }
             edit.putString(Config.field(provider,"model"),Config.migratedModel(provider,model.getText().toString().trim()));
             if(voice!=null)edit.putString(Config.field(provider,"voice"),voice);
@@ -310,45 +307,10 @@ public final class SettingsActivity extends Screen {
     @Override public void onCreate(Bundle state){
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);super.onCreate(state);
         config=new Config(this);body.setFocusableInTouchMode(true);
-        header("模型与接听规则",true);
+        header("Model and answering rules",true);
 
-        if(PrivateUpdater.isConfigured()){
-            LineAccess.init(this);
-            updater=new PrivateUpdater(this);
-            LinearLayout ota=section("私有版本更新");
-            note(ota,"当前版本：v"+BuildConfig.VERSION_NAME+"（Build "+BuildConfig.VERSION_CODE+"）· 阿里云私有直连通道（纯手动检查，零后台轮询）");
-            updateStatus=statusStrip(ota);
-            LinearLayout otaActions=row(ota);((LinearLayout.LayoutParams)otaActions.getLayoutParams()).topMargin=dp(12);
-            checkUpdateBtn=button(null,"检查更新",Tone.TONAL,this::checkPrivateUpdate);
-            otaActions.addView(checkUpdateBtn,weight(1));
-            applyUpdateBtn=button(null,"立即无损更新",Tone.PRIMARY,this::applyPrivateUpdate);
-            applyUpdateBtn.setVisibility(View.GONE);
-            LinearLayout.LayoutParams alp=weight(1);alp.leftMargin=dp(10);
-            otaActions.addView(applyUpdateBtn,alp);
-            openDownloadsBtn=button(ota,"打开系统下载目录",Tone.OUTLINE,this::openSystemDownloads);
-            openDownloadsBtn.setVisibility(View.GONE);
-            PrivateUpdater.UiSnapshot snap=PrivateUpdater.attachCommitListener(commitListener);
-            if(snap.manifest()!=null && snap.manifest().versionCode()>BuildConfig.VERSION_CODE){
-                availableUpdate=snap.manifest();
-                applyUpdateBtn.setText("立即更新 v"+snap.manifest().versionName());
-                paint(applyUpdateBtn,Tone.PRIMARY);
-                applyUpdateBtn.setVisibility(View.VISIBLE);
-                if(snap.awaitingCommit()){
-                    checkUpdateBtn.setEnabled(false);
-                    applyUpdateBtn.setEnabled(false);
-                    if(snap.lastResult()!=null)strip(updateStatus,snap.lastResult().message());
-                }else if(snap.lastResult()!=null){
-                    strip(updateStatus,snap.lastResult().message());
-                    applyUpdateBtn.setEnabled(true);
-                    if(snap.lastResult().mode()==PrivateUpdater.InstallMode.SAVED_TO_DOWNLOADS){
-                        openDownloadsBtn.setVisibility(View.VISIBLE);
-                    }
-                }
-            }
-        }
-
-        LinearLayout live=section("实时语音引擎");
-        note(live,"国内服务商（百炼、豆包、小米 MiMo）支持大陆网络直连免代理；所有密钥均通过 AndroidKeyStore 仅加密保存在本机。");
+        LinearLayout live=section("Live voice engine");
+        note(live,"All keys are stored only on this phone, encrypted with AndroidKeyStore.");
         Flow tabFlow=flow(live,8,8);
         String activeEngine=config.engine();
         for(int i=0;i<LIVE_PROVIDERS.length;i++){
@@ -370,8 +332,8 @@ public final class SettingsActivity extends Screen {
         realtimeStatus=statusStrip(live);
         showEngine(selectedIndex);
 
-        LinearLayout policy=section("接听触发与话术");
-        fieldTitle(policy,"陌生来电响铃秒数");
+        LinearLayout policy=section("Answering and greeting");
+        fieldTitle(policy,"Ring time before answering unknown callers");
         delaySec=config.ringDelaySec();
         delayValue=text("",20,TEAL_DARK,true);policy.addView(delayValue,wide());
         LinearLayout stepper=row(policy);((LinearLayout.LayoutParams)stepper.getLayoutParams()).topMargin=dp(8);
@@ -380,7 +342,7 @@ public final class SettingsActivity extends Screen {
         delayBar=new SeekBar(this);delayBar.setMax(13);delayBar.setProgress(delaySec-2);
         delayBar.setProgressTintList(ColorStateList.valueOf(TEAL));delayBar.setThumbTintList(ColorStateList.valueOf(TEAL));
         delayBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFFCBD5E1));
-        delayBar.setContentDescription("陌生来电响铃秒数");
+        delayBar.setContentDescription("Ring time before answering unknown callers");
         stepper.addView(delayBar,weight(1));
         Button plus=small(stepper,"+",Tone.OUTLINE,()->delayBar.setProgress(delayBar.getProgress()+1));
         plus.setTextSize(20);plus.setLayoutParams(new LinearLayout.LayoutParams(dp(46),dp(46)));plus.setPadding(0,0,0,0);
@@ -390,37 +352,49 @@ public final class SettingsActivity extends Screen {
             public void onStopTrackingTouch(SeekBar bar){}
         });
         showDelay();
-        note(policy,"可调 2–15 秒；通讯录熟人永远不会被自动接起。");
-        fieldTitle(policy,"开场白");
-        greeting=input(policy,Config.DEFAULT_GREETING,config.greeting(),InputType.TYPE_CLASS_TEXT);
+        note(policy,"Adjustable from 2 to 15 seconds. Saved contacts are never auto-answered.");
+        fieldTitle(policy,"Your name (optional, used where the greetings say {name})");
+        ownerName=input(policy,"Your name",config.ownerName(),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        fieldTitle(policy,"English greeting");
+        greeting=input(policy,Config.DEFAULT_GREETING,config.greetingTemplate(CallLanguage.ENGLISH),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        fieldTitle(policy,"Cantonese greeting (Hong Kong numbers)");
+        greetingCantonese=input(policy,Config.DEFAULT_GREETING_CANTONESE,config.greetingTemplate(CallLanguage.CANTONESE),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        fieldTitle(policy,"Maximum call length");
+        callLimit=config.maxCallMinutes();
+        Flow limits=flow(policy,8,8);
+        for(int minutes:Config.CALL_LIMIT_MINUTES){
+            TextView limit=chip(limits,minutes+" min",()->{callLimit=minutes;markLimits();});
+            limit.setTag(minutes);limitChips.add(limit);
+        }
+        markLimits();
         LinearLayout rulesHead=row(policy);rulesHead.setPadding(0,dp(10),0,dp(4));
-        rulesHead.addView(text("接听规则与场景预设",13.5f,BODY,true),weight(1));
-        small(rulesHead,"恢复默认",Tone.GHOST,()->{greeting.setText(Config.DEFAULT_GREETING);rules.setText(config.defaultRules());});
+        rulesHead.addView(text("Answering rules and presets",13.5f,BODY,true),weight(1));
+        small(rulesHead,"Restore default",Tone.GHOST,()->{greeting.setText(Config.DEFAULT_GREETING);greetingCantonese.setText(Config.DEFAULT_GREETING_CANTONESE);rules.setText(config.defaultRules());});
         Flow presets=flow(policy,8,8);
-        chip(presets,"日常快递社恐",()->rules.setText(Config.RULE_PRESET_DAILY));
-        chip(presets,"严防推销催收",()->rules.setText(Config.RULE_PRESET_STRICT));
-        chip(presets,"商务礼貌代接",()->rules.setText(Config.RULE_PRESET_BUSINESS));
+        chip(presets,"Everyday deliveries",()->rules.setText(Config.RULE_PRESET_DAILY));
+        chip(presets,"Strict spam blocking",()->rules.setText(Config.RULE_PRESET_STRICT));
+        chip(presets,"Polite business",()->rules.setText(Config.RULE_PRESET_BUSINESS));
         rules=input(policy,"",config.rules(),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         rules.setMinLines(6);rules.setMaxLines(14);rules.setTextSize(15);rules.setLineSpacing(dp(6),1);
         ((LinearLayout.LayoutParams)rules.getLayoutParams()).topMargin=dp(8);
 
         LinearLayout post=section("");
-        summary=switchRow(post,"通话后智能总结","可选 · 填 DeepSeek 密钥走 DeepSeek；留空时自动复用百炼/MiMo/OpenAI",null);
+        summary=switchRow(post,"Smart summary after calls","Optional · uses DeepSeek if you add a DeepSeek key; otherwise reuses Model Studio/MiMo/OpenAI",null);
         summary.setChecked(config.summaryEnabled());
         deepSeek=new ProviderFields(post,Config.DEEPSEEK,false);
         summaryStatus=statusStrip(post);
-        button(post,"保存并测试总结连接",Tone.TONAL,()->{
+        button(post,"Save and test summary connection",Tone.TONAL,()->{
             if(!save(Scope.SUMMARY))return;
-            strip(summaryStatus,"正在测试…");
+            strip(summaryStatus,"Testing…");
             DeepSeekSummary.test(config,s->{if(!isDestroyed())strip(summaryStatus,s);});
         });
 
         LinearLayout audio=section("");
-        recording=switchRow(audio,"本机双声道录音","双边通话音频与字幕仅保存在本机应用私有目录",null);
+        recording=switchRow(audio,"Two-channel recording on this phone","Call audio and captions are stored only in this app's private storage",null);
         recording.setChecked(config.recording());
 
         showFooter();
-        Button saveAll=button(footer,"保存全部设置",Tone.PRIMARY,()->{if(save(Scope.ALL)){message("设置已保存");finish();}});
+        Button saveAll=button(footer,"Save all settings",Tone.PRIMARY,()->{if(save(Scope.ALL)){message("Settings saved");finish();}});
         ((LinearLayout.LayoutParams)saveAll.getLayoutParams()).topMargin=0;
         saveAll.setMinHeight(dp(52));saveAll.setTextSize(16.5f);
         body.requestFocus();
@@ -432,7 +406,8 @@ public final class SettingsActivity extends Screen {
         for(int i=0;i<liveFields.size();i++)liveFields.get(i).box.setVisibility(i==position?View.VISIBLE:View.GONE);
     }
 
-    private void showDelay(){delayValue.setText("响 "+delaySec+" 秒后自动代接");delayValue.setError(null);}
+    private void markLimits(){for(TextView c:limitChips)chip(c,(Integer)c.getTag()==callLimit);}
+    private void showDelay(){delayValue.setText("Answers after "+delaySec+" seconds");delayValue.setError(null);}
 
     private enum Scope { ALL, LIVE, SUMMARY }
     private boolean save(Scope scope){
@@ -452,15 +427,15 @@ public final class SettingsActivity extends Screen {
                 if(scope==Scope.ALL){
                     int idx=liveFields.indexOf(field);
                     if(idx>=0)showEngine(idx);
-                    field.model.requestFocus();message("请填写 "+Config.providerDisplayName(field.provider)+" 必填项");
+                    field.model.requestFocus();message("Enter the "+Config.providerDisplayName(field.provider)+" required field");
                 }
                 return false;
             }
         }
         if(scope==Scope.LIVE && !selected.hasCredentials()){
             if(Config.DOUBAO.equals(selected.provider) && selected.appId!=null && selected.appId.getText().toString().isBlank()){
-                selected.appId.setError("请填写豆包 App ID");
-            }else selected.secret.setError("请填写实时语音密钥");
+                selected.appId.setError("Enter the Doubao App ID");
+            }else selected.secret.setError("Enter the live voice key");
             return false;
         }
         SharedPreferences.Editor edit=config.prefs.edit();
@@ -478,11 +453,14 @@ public final class SettingsActivity extends Screen {
 
     private boolean stagePolicy(SharedPreferences.Editor edit){
         int seconds=delaySec;
-        if(seconds<2 || seconds>15){delayValue.setError("请选择 2 到 15 秒");return false;}
+        if(seconds<2 || seconds>15){delayValue.setError("Choose 2 to 15 seconds");return false;}
         String hello=greeting.getText().toString().trim(),policy=rules.getText().toString().trim();
-        if(!Config.validGreeting(hello)){greeting.setError("请使用简短问候，避免身份自称");return false;}
-        if(policy.isEmpty()){rules.setError("请填写接听规则");return false;}
-        edit.putString("greeting",hello).putString("rules",policy).putInt("ringDelay",seconds)
+        String cantonese=greetingCantonese.getText().toString().trim();
+        if(!Config.validGreeting(hello)){greeting.setError("The greeting must not claim to be the owner");return false;}
+        if(!Config.validGreeting(cantonese)){greetingCantonese.setError("The greeting must not claim to be the owner");return false;}
+        if(policy.isEmpty()){rules.setError("Enter the answering rules");return false;}
+        edit.putString("ownerName",ownerName.getText().toString().trim()).putInt("maxCallMinutes",callLimit)
+                .putString("greetingCantonese",cantonese).putString("greeting",hello).putString("rules",policy).putInt("ringDelay",seconds)
                 .putBoolean("recording",recording.isChecked());return true;
     }
 
@@ -490,7 +468,7 @@ public final class SettingsActivity extends Screen {
     private void stopPreview(){
         if(preview==null)return;
         preview.close();preview=null;
-        previewFields.listen.setText("▶ 试听当前音色");paint(previewFields.listen,Tone.TONAL);
+        previewFields.listen.setText("▶ Preview this voice");paint(previewFields.listen,Tone.TONAL);
         previewFields=null;strip(realtimeStatus,"");
     }
 
@@ -498,14 +476,14 @@ public final class SettingsActivity extends Screen {
     private void togglePreview(ProviderFields fields){
         if(preview!=null){stopPreview();return;}
         stopProbe();
-        String text=VoicePreview.sample(greeting.getText().toString());
-        if(text==null){greeting.setError("请使用简短问候，避免身份自称");return;}
+        String text=VoicePreview.sample(Config.render(greeting.getText().toString(),ownerName.getText().toString(),CallLanguage.ENGLISH));
+        if(text==null){greeting.setError("The greeting must not claim to be the owner");return;}
         if(!fields.valid())return;
-        if(!fields.hasCredentials()){fields.secret.setError("请填写实时语音凭证");return;}
+        if(!fields.hasCredentials()){fields.secret.setError("Enter the live voice credentials");return;}
         String voice=fields.voice;
         var selection=new VoiceEngine.Selection(fields.provider,fields.model.getText().toString().trim(),voice);
-        previewFields=fields;fields.listen.setText("■ 停止试听");paint(fields.listen,Tone.WARN_SOLID);
-        strip(realtimeStatus,"正在生成试听语音（"+voice+"）…");
+        previewFields=fields;fields.listen.setText("■ Stop preview");paint(fields.listen,Tone.WARN_SOLID);
+        strip(realtimeStatus,"Generating preview speech ("+voice+")…");
         preview=new VoicePreview(config,text,selection,status->{stopPreview();strip(realtimeStatus,status);});
         preview.start(
                 fields.secret.getText().toString().trim(),
@@ -518,97 +496,15 @@ public final class SettingsActivity extends Screen {
     private void testVoice(){
         stopPreview();stopProbe();
         if(!save(Scope.LIVE))return;
-        strip(realtimeStatus,"正在建立实时语音会话…");
+        strip(realtimeStatus,"Opening a live voice session…");
         probe=VoiceEngine.create(config,new VoiceEngine.Events(){
-            public void ready(){strip(realtimeStatus,Config.providerDisplayName(config.engine())+" 模型已连通");stopProbe();}
+            public void ready(){strip(realtimeStatus,Config.providerDisplayName(config.engine())+" model connected");stopProbe();}
             public void failed(String why){strip(realtimeStatus,why);probe=null;}
-        },"设置页测试");probe.open(12000);
+        },"Settings page test");probe.open(12000);
     }
-    private void onCommitFallbackResult(PrivateUpdater.UpdateManifest manifest,PrivateUpdater.InstallResult fallback){
-        if(isDestroyed())return;
-        availableUpdate=manifest;
-        checkUpdateBtn.setEnabled(true);
-        strip(updateStatus,fallback.message());
-        applyUpdateBtn.setText("立即更新 v"+manifest.versionName());
-        paint(applyUpdateBtn,Tone.PRIMARY);
-        applyUpdateBtn.setVisibility(View.VISIBLE);
-        applyUpdateBtn.setEnabled(true);
-        if(fallback.mode()==PrivateUpdater.InstallMode.SAVED_TO_DOWNLOADS){
-            openDownloadsBtn.setVisibility(View.VISIBLE);
-        }
-    }
-
-    private void checkPrivateUpdate(){
-        if(updater==null)return;
-        checkUpdateBtn.setEnabled(false);
-        applyUpdateBtn.setVisibility(View.GONE);
-        openDownloadsBtn.setVisibility(View.GONE);
-        strip(updateStatus,"正在连接阿里云 HTTPS 私有源检查更新…");
-        updater.checkUpdate(manifest->{
-            if(isDestroyed())return;
-            checkUpdateBtn.setEnabled(true);
-            if(manifest.versionCode()<=BuildConfig.VERSION_CODE){
-                availableUpdate=null;
-                applyUpdateBtn.setVisibility(View.GONE);
-                openDownloadsBtn.setVisibility(View.GONE);
-                strip(updateStatus,"当前已是最新私有版本（v"+BuildConfig.VERSION_NAME+"）");
-                return;
-            }
-            availableUpdate=manifest;
-            String sizeMb=String.format(java.util.Locale.ROOT,"%.2f MB",manifest.apkSize()/(1024.0*1024.0));
-            StringBuilder msg=new StringBuilder("发现新版本 v").append(manifest.versionName())
-                    .append("（Build ").append(manifest.versionCode()).append(" · ").append(sizeMb).append("）");
-            if(!manifest.publishedAt().isEmpty())msg.append(" · ").append(manifest.publishedAt());
-            if(!manifest.notes().isEmpty())msg.append("\n").append(manifest.notes());
-            strip(updateStatus,msg.toString());
-            applyUpdateBtn.setText("立即更新 v"+manifest.versionName());
-            paint(applyUpdateBtn,Tone.PRIMARY);
-            applyUpdateBtn.setEnabled(true);
-            applyUpdateBtn.setVisibility(View.VISIBLE);
-        },err->{
-            if(isDestroyed())return;
-            checkUpdateBtn.setEnabled(true);
-            strip(updateStatus,err);
-        });
-    }
-
-    private void openSystemDownloads(){
-        try{startActivity(PrivateUpdater.viewDownloadsIntent());}
-        catch(Exception e){message("请打开系统「文件管理 → 下载」安装更新包");}
-    }
-
-    private void applyPrivateUpdate(){
-        if(updater==null || availableUpdate==null)return;
-        final PrivateUpdater.UpdateManifest target=availableUpdate;
-        checkUpdateBtn.setEnabled(false);
-        applyUpdateBtn.setEnabled(false);
-        openDownloadsBtn.setVisibility(View.GONE);
-        updater.downloadAndInstall(target,progress->{
-            if(!isDestroyed())strip(updateStatus,progress);
-        },result->{
-            if(isDestroyed())return;
-            strip(updateStatus,result.message());
-            if(result.mode()==PrivateUpdater.InstallMode.SHIZUKU_COMMITTED
-                    || result.mode()==PrivateUpdater.InstallMode.ROOT_COMMITTED){
-                // Keep both buttons disabled while process-level 6.5s commit watchdog holds GLOBAL_BUSY.
-                checkUpdateBtn.setEnabled(false);
-                applyUpdateBtn.setEnabled(false);
-            }else if(result.mode()==PrivateUpdater.InstallMode.SAVED_TO_DOWNLOADS){
-                checkUpdateBtn.setEnabled(true);
-                applyUpdateBtn.setEnabled(true);
-                openDownloadsBtn.setVisibility(View.VISIBLE);
-            }else{
-                checkUpdateBtn.setEnabled(true);
-                applyUpdateBtn.setEnabled(true);
-            }
-        });
-    }
-
     @Override protected void onStop(){stopPreview();stopProbe();super.onStop();}
     @Override protected void onDestroy(){
         stopPreview();stopProbe();
-        PrivateUpdater.detachCommitListener(commitListener);
-        if(updater!=null){updater.cancel();updater=null;}
         super.onDestroy();
     }
 }

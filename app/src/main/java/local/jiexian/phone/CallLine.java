@@ -73,8 +73,8 @@ final class CallLine implements AutoCloseable {
                     quietSamples=0;spoken.reset();
                 }
             }
-            if(open)input.lost("电话音频通道已关闭");
-        }catch(IOException | RemoteException | RuntimeException e){if(open)input.lost("电话音频中断 · "+e.getClass().getSimpleName());}
+            if(open)input.lost("Phone audio channel closed");
+        }catch(IOException | RemoteException | RuntimeException e){if(open)input.lost("Phone audio interrupted · "+e.getClass().getSimpleName());}
     }
     private void sendPcm(byte[] pcm)throws RemoteException {
         if(!open)return;
@@ -119,7 +119,7 @@ final class CallLine implements AutoCloseable {
             return;
         }
         if(queuedPcmBytes.get()+pcm.length>MAX_QUEUED_PCM_BYTES){
-            if(open && input!=null)input.lost("电话音频缓冲溢出");
+            if(open && input!=null)input.lost("Phone audio buffer overflow");
             return;
         }
         final int gen=generation.get();
@@ -135,14 +135,14 @@ final class CallLine implements AutoCloseable {
                     try{remoteMs=helper.pendingMs(id);}catch(Exception ignored){}
                     if(open && gen==generation.get())recordDelivered(copy.length,remoteMs);
                 }catch(RemoteException | RuntimeException e){
-                    if(open && input!=null)input.lost("电话音频中断");
+                    if(open && input!=null)input.lost("Phone audio interrupted");
                 }finally{
                     if(gen==generation.get())queuedPcmBytes.addAndGet(-copy.length);
                 }
             });
         }catch(RuntimeException rejected){
             queuedPcmBytes.addAndGet(-copy.length);
-            if(open && input!=null)input.lost("电话音频中断");
+            if(open && input!=null)input.lost("Phone audio interrupted");
         }
     }
     int pending()throws RemoteException{
@@ -166,7 +166,7 @@ final class CallLine implements AutoCloseable {
                     try{rem=Math.max(0,helper.pendingMs(id));}
                     catch(RemoteException | RuntimeException e){
                         verifiedZeroSinceWrite=true;
-                        if(open && input!=null)input.lost("电话音频中断");
+                        if(open && input!=null)input.lost("Phone audio interrupted");
                         return;
                     }
                     if(open && gen==generation.get())recordDelivered(0,rem);
@@ -192,7 +192,7 @@ final class CallLine implements AutoCloseable {
                 if(!open)return;
                 try{helper.clear(id);}
                 catch(RemoteException | RuntimeException e){
-                    if(open && input!=null)input.lost("电话音频中断");
+                    if(open && input!=null)input.lost("Phone audio interrupted");
                 }
             });
         }catch(RuntimeException ignored){}

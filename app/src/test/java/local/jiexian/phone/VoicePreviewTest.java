@@ -6,8 +6,8 @@ import static local.jiexian.phone.SocketVoiceEngine.obj;
 
 public class VoicePreviewTest {
     @Test public void sampleUsesEditedGreetingOrDefaultAndHonorsIdentityRule(){
-        assertTrue(VoicePreview.sample(" ").startsWith(Config.DEFAULT_GREETING));
-        assertEquals("您好。 他现在不方便接电话，有什么事您可以跟我说，我帮您转达。",VoicePreview.sample(" 您好。 "));
+        assertTrue(VoicePreview.sample(" ").startsWith(Config.render(Config.DEFAULT_GREETING,"",CallLanguage.ENGLISH)));
+        assertEquals("您好。 They can't take the call right now, but you can tell me and I'll pass it on.",VoicePreview.sample(" 您好。 "));
         assertNull(VoicePreview.sample("我是机主本人"));
     }
     private OpenAiRealtimeEngine preview(VoiceEngine.Events listener)throws Exception{
@@ -36,7 +36,7 @@ public class VoicePreviewTest {
         var gemini=new GeminiLiveEngine(null,listener,"",new VoiceEngine.Selection(Config.GEMINI,"temporary","Kore"));
         gemini.handle(obj("serverContent",obj("turnComplete",true)));
         assertEquals(2,ends[0]);
-        assertFalse(gemini.dispatch("x","finish_call",obj("category","其他","note","试听")));
+        assertFalse(gemini.dispatch("x","finish_call",obj("category","other","note","试听")));
     }
     @Test public void openAiUnsuccessfulTerminalStatusesDiscardPartialPreview()throws Exception{
         for(String status:new String[]{"cancelled","incomplete","failed"}){

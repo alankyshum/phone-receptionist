@@ -5,7 +5,7 @@ import java.util.function.IntSupplier;
 
 /** One instance per answered AI call. Times are monotonic milliseconds. */
 final class SilenceMonitor {
-    static final String END_REASON="无人应答，已自动挂断";
+    static final String END_REASON="No answer. Hung up automatically";
     private static final int PROMPT_SILENCE_MS=4200,HANGUP_SILENCE_MS=2500;
     private final CallerVoice caller=new CallerVoice();
     private final VoiceFrames agent=VoiceFrames.output();

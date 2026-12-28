@@ -42,6 +42,6 @@ public class RecordsSqlTest {
                 .parameter set ?2 active
                 """;
         assertEquals("active|0|0\ndone|55|0\nno-start|99|1\norphan|20|1",
-                query(setup+Records.RECOVER_ORPHANS+";\nSELECT id,ended,status='代接中断' FROM calls ORDER BY id;"));
+                query(setup+Records.RECOVER_ORPHANS+";\nSELECT id,ended,status='Interrupted' FROM calls ORDER BY id;"));
     }
 }

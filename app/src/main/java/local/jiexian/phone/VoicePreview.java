@@ -20,18 +20,18 @@ final class VoicePreview implements VoiceEngine.Events {
     private long accepted;
     private volatile long playedBytes;
     private volatile boolean generated,closed;
-    private final Runnable timeout=()->finish(accepted>0?"试听未完整播完（超时）":"试听超时");
+    private final Runnable timeout=()->finish(accepted>0?"Preview did not finish playing (timed out)":"Preview timed out");
 
     VoicePreview(Config config,String text,VoiceEngine.Selection selection,Consumer<String> result){
-        this.target=text;this.instruction="只朗读这一句："+JSONObject.quote(text);
+        this.target=text;this.instruction="Read aloud only this sentence: "+JSONObject.quote(text);
         this.voice=selection.voice();this.result=result;
-        engine=VoiceEngine.create(config,this,"音色试听",selection);
+        engine=VoiceEngine.create(config,this,"Voice preview",selection);
     }
     static String sample(String greeting){
         String hello=greeting.trim();
-        if(hello.isEmpty())hello=Config.DEFAULT_GREETING;
+        if(hello.isEmpty())hello=Config.render(Config.DEFAULT_GREETING,"",CallLanguage.ENGLISH);
         if(!Config.validGreeting(hello))return null;
-        return hello+" 他现在不方便接电话，有什么事您可以跟我说，我帮您转达。";
+        return hello+" They can't take the call right now, but you can tell me and I'll pass it on.";
     }
     void start(String temporaryKey){
         start(temporaryKey,null,null,null);
@@ -47,7 +47,7 @@ final class VoicePreview implements VoiceEngine.Events {
     public void failed(String why){finish(why);}
     public void play(byte[] pcm){
         if(closed || generated || pcm.length==0)return;
-        if(!fits(accepted-playedBytes,pcm.length)){finish("试听音频超出缓冲上限");return;}
+        if(!fits(accepted-playedBytes,pcm.length)){finish("Preview audio exceeded the buffer limit");return;}
         synchronized(queue){accepted+=pcm.length;queue.add(pcm);queue.notifyAll();}
     }
     static boolean fits(long unplayed,int incoming){return incoming<=MAX_PCM_BYTES-unplayed;}
@@ -74,10 +74,10 @@ final class VoicePreview implements VoiceEngine.Events {
                     if(closed)return;
                     chunk=queue.poll();
                     if(chunk==null && generated && playedBytes>=accepted){
-                        if(track==null)report("模型未返回试听音频");
+                        if(track==null)report("The model returned no preview audio");
                         else{
                             Log.i("ReceptionistPreview","played PCM frames="+playedBytes/2+" rate=24000");
-                            report("试听完成（"+voice+"）");
+                            report("Preview finished ("+voice+")");
                         }
                         return;
                     }
@@ -86,7 +86,7 @@ final class VoicePreview implements VoiceEngine.Events {
                     if(track==null){track=newTrack();track.setStartThresholdInFrames(1);track.play();}
                     for(int offset=0;offset<chunk.length && !closed;){
                         int n=track.write(chunk,offset,Math.min(1920,chunk.length-offset),AudioTrack.WRITE_NON_BLOCKING);
-                        if(n<0){report("本机试听音频写入失败（"+n+"）");return;}
+                        if(n<0){report("Could not write preview audio ("+n+")");return;}
                         offset+=n;
                         playedBytes=2*Integer.toUnsignedLong(track.getPlaybackHeadPosition());
                         if(n==0)Thread.sleep(8);
@@ -95,7 +95,7 @@ final class VoicePreview implements VoiceEngine.Events {
                 if(track!=null)playedBytes=2*Integer.toUnsignedLong(track.getPlaybackHeadPosition());
             }
         }catch(InterruptedException e){Thread.currentThread().interrupt();}
-        catch(RuntimeException e){report("本机试听播放失败 · "+e.getClass().getSimpleName());}
+        catch(RuntimeException e){report("Could not play the preview · "+e.getClass().getSimpleName());}
         finally{
             if(track!=null){
                 try{if(track.getPlayState()==AudioTrack.PLAYSTATE_PLAYING){track.pause();track.flush();}}

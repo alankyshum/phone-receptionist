@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.MANAGE_ONGOING_CALLS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
-    <application android:label="来电代接" android:icon="@drawable/ic_phone" android:theme="@style/AppTheme"
+    <application android:label="Phone Receptionist" android:icon="@drawable/ic_phone" android:theme="@style/AppTheme"
         android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="false">
         <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true" />

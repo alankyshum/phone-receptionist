@@ -83,7 +83,7 @@ public class SilenceMonitorTest {
     @Test public void emptySilenceHangupIsRecordedWithoutNotification(){
         assertFalse(ResultNotice.eligible(true,false,"",SilenceMonitor.END_REASON,false));
         assertTrue(ResultNotice.eligible(true,false,"",SilenceMonitor.END_REASON,true));
-        assertTrue(ResultNotice.eligible(true,false,"配送",SilenceMonitor.END_REASON,false));
-        assertTrue(ResultNotice.eligible(true,false,"","对方已挂断",false));
+        assertTrue(ResultNotice.eligible(true,false,"delivery",SilenceMonitor.END_REASON,false));
+        assertTrue(ResultNotice.eligible(true,false,"","Caller hung up",false));
     }
 }

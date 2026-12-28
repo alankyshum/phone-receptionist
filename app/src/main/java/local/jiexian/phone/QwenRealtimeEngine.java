@@ -54,7 +54,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
     }
 
     private void configure()throws JSONException{
-        String policy=instructions()+(events.preview()?"":"\n机主偏好："+rules());
+        String policy=instructions()+(events.preview()?"":"\nOwner's preferences: "+rules());
         send(buildSessionUpdate(selected.voice(),policy,events.preview()?new JSONArray():tools(false),events.preview()));
     }
 
@@ -64,7 +64,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
                 pendingTurn=true;
                 flushReply();
             }
-        }catch(JSONException e){fail("无法发送百炼开场请求");}
+        }catch(JSONException e){fail("Could not send the Model Studio opening request");}
     }
 
     private static JSONObject userMessage(String text)throws JSONException{
@@ -77,7 +77,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
     @Override public boolean promptSilence(int attempt){
         if(!ready || closed || ending || responseActive || inFlightCreates>0 || callerSpeaking || !pendingGuideItems.isEmpty())return false;
         try{
-            if(!send(userMessage(silencePrompt(attempt))))return false;
+            if(!send(userMessage(silencePrompt(attempt,language()))))return false;
             String cmd="qwen-silence-"+(++silenceSeq);
             silenceRequest=cmd;
             silenceInFlight=true;
@@ -100,14 +100,14 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
         try{
             int nextGen=guideGeneration+1;
             String guideItemId="qwen-guide-"+nextGen;
-            JSONObject msg=userMessage(guidePrompt(trimmed));
+            JSONObject msg=userMessage(guidePrompt(trimmed,language()));
             msg.put("event_id",guideItemId);
             msg.getJSONObject("item").put("id",guideItemId);
             if(!send(msg))return false;
             resumeConversation();
             guideGeneration=nextGen;
             pendingGuideItems.add(guideItemId);
-            line("guide-"+(++turnSeq),"机主指导",trimmed,false);
+            line("guide-"+(++turnSeq),"You",trimmed,false);
             events.guideAccepted(trimmed);
             if(responseActive){
                 if(!activeResponseId.isEmpty())cancelledResponseIds.add(activeResponseId);
@@ -125,7 +125,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
         if(pcm16k.length==0)return;
         try{
             send(obj("type","input_audio_buffer.append","audio",Base64.getEncoder().encodeToString(pcm16k)));
-        }catch(JSONException e){main.post(()->fail("发送电话音频失败"));}
+        }catch(JSONException e){main.post(()->fail("Could not send phone audio"));}
     }
 
     private void flushReply()throws JSONException{
@@ -156,17 +156,17 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
         if(id==null || id.isEmpty())id="turn-"+role+"-"+turnSeq;
         Speaker before=transcript.get(id);
         String merged=append && before!=null?before.words()+words:words;
-        if(!words.isBlank() && !"机主指导".equals(role) && (before==null || !merged.equals(before.words()))){
-            events.transcriptActivity("来电".equals(role),silenceInFlight?silenceRequest:"");
+        if(!words.isBlank() && !"You".equals(role) && (before==null || !merged.equals(before.words()))){
+            events.transcriptActivity("Caller".equals(role),silenceInFlight?silenceRequest:"");
         }
         transcript.put(id,new Speaker(role,merged));
         StringBuilder all=new StringBuilder();
         lastCaller="";
         for(Speaker s:transcript.values()){
             if(s.words().isBlank())continue;
-            if("来电".equals(s.role()))lastCaller=s.words();
+            if("Caller".equals(s.role()))lastCaller=s.words();
             if(all.length()>0)all.append('\n');
-            all.append(s.role()).append("　").append(s.words());
+            all.append(s.role()).append("\u3000").append(s.words());
         }
         events.captions(all.toString(),lastCaller);
     }
@@ -224,7 +224,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
             case "conversation.item.input_audio_transcription.delta","conversation.item.input_audio_transcription.completed" -> {
                 boolean delta=type.endsWith(".delta");
                 String words=e.optString(delta?"delta":"transcript");
-                if(!words.isEmpty())line(itemId.isEmpty()?"caller-"+(++turnSeq):itemId,"来电",words,delta);
+                if(!words.isEmpty())line(itemId.isEmpty()?"caller-"+(++turnSeq):itemId,"Caller",words,delta);
             }
             case "response.audio.delta","response.output_audio.delta" -> {
                 if(ending || isCancelledEvent(e))break;
@@ -240,12 +240,12 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
             case "response.audio_transcript.delta","response.output_audio_transcript.delta" -> {
                 if(isCancelledEvent(e))break;
                 String delta=e.optString("delta");
-                if(!delta.isEmpty())line(itemId.isEmpty()?"agent-"+turnSeq:itemId,"代接",delta,true);
+                if(!delta.isEmpty())line(itemId.isEmpty()?"agent-"+turnSeq:itemId,"Assistant",delta,true);
             }
             case "response.audio_transcript.done","response.output_audio_transcript.done" -> {
                 if(isCancelledEvent(e))break;
                 String full=e.optString("transcript");
-                if(!full.isEmpty())line(itemId.isEmpty()?"agent-"+turnSeq:itemId,"代接",full,false);
+                if(!full.isEmpty())line(itemId.isEmpty()?"agent-"+turnSeq:itemId,"Assistant",full,false);
             }
             case "response.done" -> {
                 JSONObject resp=e.optJSONObject("response");
@@ -260,7 +260,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
                 silenceInFlight=false;
                 if(events.preview()){
                     if(!cancelled && ("completed".equals(status) || status.isEmpty()) && previewAudioHeard)events.audioDone();
-                    else fail("试听生成未完成"+(status.isEmpty()?"":"（"+status+"）"));
+                    else fail("Preview generation did not finish"+(status.isEmpty()?"":" ("+status+")"));
                     return;
                 }
                 if(!wasSilence && !cancelled && ("completed".equals(status) || status.isEmpty()))handleToolCalls(resp);
@@ -278,7 +278,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
                     silenceInFlight=false;
                     events.silenceReceipt(silenceRequest,false);
                 }
-                if(!ready || !isRecoverableQwenError(code,msg))fail("阿里云百炼 · "+msg);
+                if(!ready || !isRecoverableQwenError(code,msg))fail("Alibaba Cloud Model Studio · "+msg);
                 else{
                     android.util.Log.w("ReceptionistVoice","Qwen recoverable error: "+msg);
                     flushReply();
@@ -302,7 +302,7 @@ class QwenRealtimeEngine extends SocketVoiceEngine {
             String result=TOOL_NOT_APPLIED;
             try{
                 JSONObject args=new JSONObject(item.optString("arguments","{}"));
-                if(dispatch(callId,name,args))result="已执行";
+                if(dispatch(callId,name,args))result="Done";
             }catch(JSONException ignored){}
             send(obj("type","conversation.item.create","item",obj(
                     "type","function_call_output","call_id",callId,"output",result
