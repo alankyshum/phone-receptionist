@@ -164,7 +164,7 @@ public class IncomingStartupTest {
             @Override public Context getBaseContext(){return window;}
             @Override public Resources getResources(){return resources;}
         };
-        final CallOverlay overlay=new CallOverlay(theme,"call",new Config(window));
+        final CallOverlay overlay=new CallOverlay(theme,"call",new Config(window),Palette.LIGHT);
         final PhoneService service=new PhoneService();
     }
     @Test public void immediateRemovalCancelsUnbuiltConsole()throws Exception{

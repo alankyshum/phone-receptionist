@@ -19,25 +19,33 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Base screen and design system for 0.5.0. Every colour used by a view created here is explicit,
- * so text, hints, switches and dialogs stay readable whether the phone is in light or night mode.
+ * Base screen and design system. Every colour used by a view created here comes from
+ * {@link Palette}, so text, hints, switches and dialogs stay readable in both themes.
  */
 class Screen extends Activity {
-    static final int PAGE=0xFFF3F5F7, CARD=0xFFFFFFFF, LINE=0xFFE5E9EF, FIELD=0xFFF8FAFC, FIELD_LINE=0xFFDCE2EA;
-    static final int INK=0xFF0F172A, BODY=0xFF334155, MUTED=0xFF64748B, HINT=0xFF94A3B8;
-    static final int TEAL=0xFF0F766E, TEAL_DARK=0xFF115E59, TEAL_SOFT=0xFFCCFBF1, TEAL_WASH=0xFFF0FDFA;
-    static final int GREEN=0xFF15803D, GREEN_SOFT=0xFFDCFCE7;
-    static final int AMBER=0xFFB45309, AMBER_SOFT=0xFFFEF3C7;
-    static final int RED=0xFFB91C1C, RED_SOFT=0xFFFEE2E2;
-    static final int SLATE=0xFF475569, SLATE_SOFT=0xFFF1F5F9;
-    static final int SKY=0xFF0369A1, SKY_SOFT=0xFFE0F2FE;
     /** Button looks: fill, text and outline colours. {@code GO} is the solid green "I'll answer". */
     enum Tone {
-        PRIMARY(TEAL,Color.WHITE,0), TONAL(TEAL_WASH,TEAL,TEAL_SOFT), NEUTRAL(SLATE_SOFT,SLATE,0),
-        OUTLINE(CARD,BODY,FIELD_LINE), DANGER(CARD,RED,0xFFFECACA), DANGER_SOLID(RED,Color.WHITE,0),
-        WARN(AMBER_SOFT,AMBER,0xFFFCD34D), WARN_SOLID(AMBER,Color.WHITE,0), GO(GREEN,Color.WHITE,0), GHOST(0x00000000,TEAL,0);
-        final int fill,text,stroke;
-        Tone(int fill,int text,int stroke){this.fill=fill;this.text=text;this.stroke=stroke;}
+        PRIMARY, TONAL, NEUTRAL, OUTLINE, DANGER, DANGER_SOLID, WARN, WARN_SOLID, GO, GHOST;
+        int fill(Palette p){
+            return switch(this){
+                case PRIMARY -> p.TEAL; case TONAL -> p.TEAL_WASH; case NEUTRAL -> p.SLATE_SOFT;
+                case OUTLINE, DANGER -> p.CARD; case DANGER_SOLID -> p.RED; case WARN -> p.AMBER_SOFT;
+                case WARN_SOLID -> p.AMBER; case GO -> p.GREEN; case GHOST -> 0x00000000;
+            };
+        }
+        int text(Palette p){
+            return switch(this){
+                case PRIMARY, DANGER_SOLID, WARN_SOLID, GO -> p.ON; case TONAL, GHOST -> p.TEAL;
+                case NEUTRAL -> p.SLATE; case OUTLINE -> p.BODY; case DANGER -> p.RED; case WARN -> p.AMBER;
+            };
+        }
+        int stroke(Palette p){
+            return switch(this){
+                case TONAL -> p.TEAL_SOFT; case OUTLINE -> p.FIELD_LINE; case DANGER -> p.RED_LINE;
+                case WARN -> p.AMBER_LINE; default -> 0;
+            };
+        }
+        boolean solid(){return this==PRIMARY || this==DANGER_SOLID || this==WARN_SOLID || this==GO;}
     }
 
     /**
@@ -46,7 +54,8 @@ class Screen extends Activity {
      */
     static final class Ui {
         final Context c;
-        Ui(Context c){this.c=c;}
+        final Palette p;
+        Ui(Context c,Palette p){this.c=c;this.p=p;}
         int dp(float value){return Math.round(c.getResources().getDisplayMetrics().density*value);}
         LinearLayout column(){LinearLayout v=new LinearLayout(c);v.setOrientation(LinearLayout.VERTICAL);return v;}
         LinearLayout row(){
@@ -65,8 +74,8 @@ class Screen extends Activity {
 
         TextView text(String value,float size,int color,boolean bold){
             TextView v=new TextView(c);v.setText(value);v.setTextSize(size);v.setTextColor(color);
-            v.setIncludeFontPadding(false);v.setLineSpacing(dp(3),1);v.setHighlightColor(0x660F766E);
-            v.setLinkTextColor(TEAL);
+            v.setIncludeFontPadding(false);v.setLineSpacing(dp(3),1);v.setHighlightColor(Palette.alpha(p.TEAL,0x66));
+            v.setLinkTextColor(p.TEAL);
             if(bold)v.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));
             return v;
         }
@@ -82,9 +91,9 @@ class Screen extends Activity {
             return b;
         }
         void paint(Button b,Tone tone){
-            int ripple=tone==Tone.PRIMARY || tone==Tone.WARN_SOLID || tone==Tone.GO || tone==Tone.DANGER_SOLID?0x40FFFFFF:(tone.text&0x00FFFFFF)|0x26000000;
-            b.setBackground(pressable(round(tone.fill,14,tone.stroke),14,ripple));
-            b.setTextColor(tone.text);
+            int ripple=tone.solid()?Palette.alpha(tone.text(p),0x40):Palette.alpha(tone.text(p),0x26);
+            b.setBackground(pressable(round(tone.fill(p),14,tone.stroke(p)),14,ripple));
+            b.setTextColor(tone.text(p));
         }
         Button small(String title,Tone tone,Runnable action){
             Button b=button(title,tone,action);b.setTextSize(13.5f);
@@ -99,32 +108,32 @@ class Screen extends Activity {
         }
         void restyle(TextView v,String value,int fg,int bg){v.setText(value);v.setTextColor(fg);v.setBackground(round(bg,999,0));}
         TextView chip(String value,Runnable action){
-            TextView v=text(value,14,BODY,false);v.setSingleLine(true);v.setGravity(Gravity.CENTER);
+            TextView v=text(value,14,p.BODY,false);v.setSingleLine(true);v.setGravity(Gravity.CENTER);
             v.setPadding(dp(14),dp(9),dp(14),dp(9));v.setMinHeight(dp(38));
             chip(v,false);v.setOnClickListener(x->action.run());
             return v;
         }
         void chip(TextView v,boolean selected){
             v.setSelected(selected);
-            v.setTextColor(selected?Color.WHITE:BODY);
+            v.setTextColor(selected?p.ON:p.BODY);
             v.setTypeface(selected?Typeface.create("sans-serif-medium",Typeface.BOLD):Typeface.DEFAULT);
-            v.setBackground(pressable(round(selected?TEAL:CARD,999,selected?0:FIELD_LINE),999,selected?0x40FFFFFF:0x260F766E));
+            v.setBackground(pressable(round(selected?p.TEAL:p.CARD,999,selected?0:p.FIELD_LINE),999,selected?Palette.alpha(p.ON,0x40):Palette.alpha(p.TEAL,0x26)));
         }
 
         EditText input(String hint,String value,int type){
             EditText e=new EditText(c);e.setInputType(type);
             boolean multi=(type&InputType.TYPE_TEXT_FLAG_MULTI_LINE)!=0;
             e.setSingleLine(!multi);e.setTextSize(16);e.setText(value);e.setHint(hint);
-            e.setTextColor(INK);e.setHintTextColor(HINT);e.setHighlightColor(0x660F766E);
+            e.setTextColor(p.INK);e.setHintTextColor(p.HINT);e.setHighlightColor(Palette.alpha(p.TEAL,0x66));
             e.setIncludeFontPadding(false);e.setLineSpacing(dp(4),1);
             e.setPadding(dp(14),dp(13),dp(14),dp(13));e.setMinHeight(dp(50));
             if(multi)e.setGravity(Gravity.TOP|Gravity.START);
             StateListDrawable bg=new StateListDrawable();
-            GradientDrawable focused=round(CARD,14,0);focused.setStroke(dp(2),TEAL);
+            GradientDrawable focused=round(p.CARD,14,0);focused.setStroke(dp(2),p.TEAL);
             bg.addState(new int[]{android.R.attr.state_focused},focused);
-            bg.addState(new int[]{},round(FIELD,14,FIELD_LINE));
+            bg.addState(new int[]{},round(p.FIELD,14,p.FIELD_LINE));
             e.setBackground(bg);
-            GradientDrawable cursor=new GradientDrawable();cursor.setColor(TEAL);cursor.setSize(dp(2),dp(20));
+            GradientDrawable cursor=new GradientDrawable();cursor.setColor(p.TEAL);cursor.setSize(dp(2),dp(20));
             e.setTextCursorDrawable(cursor);
             e.setSaveEnabled(false);
             return e;
@@ -157,25 +166,25 @@ class Screen extends Activity {
         private View bubble(Turn turn,int maxWidth,float size,boolean selectable){
             LinearLayout holder=column();holder.setTag(turn.role());
             LinearLayout bubble=column();
-            TextView tag,words=text(turn.words(),size,INK,false);words.setTag("words");words.setTextIsSelectable(selectable);
+            TextView tag,words=text(turn.words(),size,p.INK,false);words.setTag("words");words.setTextIsSelectable(selectable);
             words.setPadding(0,dp(5),0,0);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.topMargin=dp(8);
             switch(turn.role()){
                 case "Assistant" -> {
-                    tag=badge("Assistant",TEAL,TEAL_SOFT);bubble.setBackground(round(TEAL_WASH,16,TEAL_SOFT));
+                    tag=badge("Assistant",p.TEAL,p.TEAL_SOFT);bubble.setBackground(round(p.TEAL_WASH,16,p.TEAL_SOFT));
                     holder.setGravity(Gravity.END);lp.leftMargin=dp(28);
                     words.setMaxWidth(maxWidth);
                 }
                 case "You" -> {
-                    tag=badge("You",Color.WHITE,AMBER);bubble.setBackground(round(AMBER_SOFT,16,0xFFFCD34D));
-                    lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);words.setTextColor(0xFF78350F);
+                    tag=badge("You",p.ON,p.AMBER);bubble.setBackground(round(p.AMBER_SOFT,16,p.AMBER_LINE));
+                    lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);words.setTextColor(p.USER_INK);
                 }
                 case "Caller" -> {
-                    tag=badge("Caller",Color.WHITE,0xFF334155);bubble.setBackground(round(SLATE_SOFT,16,LINE));
+                    tag=badge("Caller",p.ON,p.CALLER);bubble.setBackground(round(p.SLATE_SOFT,16,p.LINE));
                     lp.rightMargin=dp(28);words.setMaxWidth(maxWidth);
                 }
                 default -> {
-                    tag=null;bubble.setBackground(round(SLATE_SOFT,16,LINE));lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);
+                    tag=null;bubble.setBackground(round(p.SLATE_SOFT,16,p.LINE));lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(8);
                 }
             }
             bubble.setPadding(dp(12),dp(10),dp(12),dp(11));
@@ -196,7 +205,11 @@ class Screen extends Activity {
         void toBottom(){post(()->{View c=getChildAt(0);if(c!=null)scrollTo(0,c.getHeight());});}
     }
 
-    final Ui ui=new Ui(this);
+    Palette p;
+    Ui ui;
+    Config config;
+    /** The theme setting this screen was painted with. */
+    private String paintedTheme;
     LinearLayout top,body,footer;
     ScrollView scroll;
     private boolean footerWanted;
@@ -206,9 +219,13 @@ class Screen extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        config=new Config(this);config.migrate();
+        paintedTheme=config.theme();
+        p=Palette.of(Theme.dark(paintedTheme,Theme.uiMode(this)));
+        ui=new Ui(this,p);
         Window window=getWindow();
         window.setDecorFitsSystemWindows(false);
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(PAGE);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(p.PAGE);
         top=new LinearLayout(this);top.setOrientation(LinearLayout.VERTICAL);top.setVisibility(View.GONE);
         top.setPadding(dp(20),dp(10),dp(16),dp(8));
         root.addView(top,new LinearLayout.LayoutParams(-1,-2));
@@ -220,7 +237,7 @@ class Screen extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         footer=new LinearLayout(this);footer.setOrientation(LinearLayout.VERTICAL);footer.setVisibility(View.GONE);
         footer.setPadding(dp(16),dp(10),dp(16),dp(12));
-        GradientDrawable bar=new GradientDrawable();bar.setColor(CARD);footer.setBackground(bar);footer.setElevation(dp(8));
+        GradientDrawable bar=new GradientDrawable();bar.setColor(p.CARD);footer.setBackground(bar);footer.setElevation(dp(8));
         root.addView(footer,new LinearLayout.LayoutParams(-1,-2));
         root.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
@@ -235,8 +252,13 @@ class Screen extends Activity {
         WindowInsetsController bars=window.getInsetsController();
         if(bars!=null){
             int light=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            bars.setSystemBarsAppearance(light,light);
+            bars.setSystemBarsAppearance(p.dark?0:light,light);
         }
+    }
+    /** A screen already open behind Settings repaints when the theme choice changed there. */
+    @Override protected void onRestart(){
+        super.onRestart();
+        if(!config.theme().equals(paintedTheme))recreate();
     }
 
     // ---- drawables ---------------------------------------------------------------------------
@@ -249,14 +271,14 @@ class Screen extends Activity {
         TextView v=text(title,size,color,bold);v.setPadding(0,dp(5),0,dp(5));parent.addView(v,wide());return v;
     }
     TextView fieldTitle(LinearLayout parent,String title){
-        TextView v=text(title,13.5f,BODY,true);v.setPadding(0,dp(14),0,dp(7));parent.addView(v,wide());return v;
+        TextView v=text(title,13.5f,p.BODY,true);v.setPadding(0,dp(14),0,dp(7));parent.addView(v,wide());return v;
     }
     TextView note(LinearLayout parent,String value){
-        TextView v=text(value,13,MUTED,false);v.setPadding(0,dp(6),0,0);parent.addView(v,wide());return v;
+        TextView v=text(value,13,p.MUTED,false);v.setPadding(0,dp(6),0,0);parent.addView(v,wide());return v;
     }
     /** Rounded status strip used for live feedback; hidden while empty. */
     TextView statusStrip(LinearLayout parent){
-        TextView v=text("",14,TEAL_DARK,false);v.setBackground(round(TEAL_WASH,12,TEAL_SOFT));
+        TextView v=text("",14,p.TEAL_DARK,false);v.setBackground(round(p.TEAL_WASH,12,p.TEAL_SOFT));
         v.setPadding(dp(12),dp(10),dp(12),dp(10));v.setVisibility(View.GONE);v.setTextIsSelectable(true);
         LinearLayout.LayoutParams lp=wide();lp.topMargin=dp(10);parent.addView(v,lp);return v;
     }
@@ -276,18 +298,18 @@ class Screen extends Activity {
     }
     View spacer(LinearLayout parent){View v=new View(this);parent.addView(v,new LinearLayout.LayoutParams(0,1,1));return v;}
     View divider(LinearLayout parent){
-        View v=new View(this);v.setBackgroundColor(LINE);
+        View v=new View(this);v.setBackgroundColor(p.LINE);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,Math.max(1,dp(1)));lp.topMargin=dp(14);lp.bottomMargin=dp(12);
         parent.addView(v,lp);return v;
     }
     LinearLayout card(LinearLayout parent){
-        LinearLayout box=column();box.setBackground(round(CARD,20,LINE));
+        LinearLayout box=column();box.setBackground(round(p.CARD,20,p.LINE));
         box.setPadding(dp(18),dp(16),dp(18),dp(18));
         LinearLayout.LayoutParams lp=wide();lp.topMargin=dp(12);parent.addView(box,lp);return box;
     }
     LinearLayout section(String title){
         LinearLayout box=card(body);
-        if(!title.isEmpty()){TextView t=text(title,17,INK,true);t.setPadding(0,0,0,dp(4));box.addView(t,wide());}
+        if(!title.isEmpty()){TextView t=text(title,17,p.INK,true);t.setPadding(0,0,0,dp(4));box.addView(t,wide());}
         return box;
     }
     /** Fixed top bar with an optional back arrow. */
@@ -295,12 +317,12 @@ class Screen extends Activity {
         top.setVisibility(View.VISIBLE);
         LinearLayout r=row(top);
         if(back){
-            TextView arrow=text("←",22,INK,true);arrow.setGravity(Gravity.CENTER);arrow.setContentDescription("Back");
-            arrow.setBackground(pressable(round(CARD,22,LINE),22,0x220F172A));
+            TextView arrow=text("←",22,p.INK,true);arrow.setGravity(Gravity.CENTER);arrow.setContentDescription("Back");
+            arrow.setBackground(pressable(round(p.CARD,22,p.LINE),22,Palette.alpha(p.INK,0x22)));
             arrow.setOnClickListener(v->finish());
             r.addView(arrow,new LinearLayout.LayoutParams(dp(44),dp(44)));gap(r,12);
         }
-        TextView t=text(title,back?21:27,INK,true);t.setSingleLine(true);t.setEllipsize(TextUtils.TruncateAt.END);
+        TextView t=text(title,back?21:27,p.INK,true);t.setSingleLine(true);t.setEllipsize(TextUtils.TruncateAt.END);
         r.addView(t,weight(1));
         return r;
     }
@@ -383,10 +405,10 @@ class Screen extends Activity {
         final List<TextView> items=new ArrayList<>();
         int selected=-1;
         Segments(LinearLayout parent,String[] labels,int initial,Picked listener){
-            bar=row(null);bar.setBackground(round(SLATE_SOFT,14,LINE));bar.setPadding(dp(4),dp(4),dp(4),dp(4));
+            bar=row(null);bar.setBackground(round(p.SLATE_SOFT,14,p.LINE));bar.setPadding(dp(4),dp(4),dp(4),dp(4));
             for(int i=0;i<labels.length;i++){
                 final int index=i;
-                TextView item=text(labels[i],14.5f,SLATE,true);item.setGravity(Gravity.CENTER);item.setSingleLine(true);
+                TextView item=text(labels[i],14.5f,p.SLATE,true);item.setGravity(Gravity.CENTER);item.setSingleLine(true);
                 item.setMinHeight(dp(40));item.setPadding(dp(8),dp(8),dp(8),dp(8));
                 item.setOnClickListener(v->{if(index!=selected){select(index);listener.picked(index);}});
                 bar.addView(item,new LinearLayout.LayoutParams(0,-2,1));items.add(item);
@@ -398,8 +420,8 @@ class Screen extends Activity {
             selected=index;
             for(int i=0;i<items.size();i++){
                 TextView item=items.get(i);boolean on=i==index;item.setSelected(on);
-                item.setTextColor(on?Color.WHITE:SLATE);
-                item.setBackground(on?pressable(round(TEAL,11,0),11,0x40FFFFFF):pressable(round(0x00000000,11,0),11,0x220F766E));
+                item.setTextColor(on?p.ON:p.SLATE);
+                item.setBackground(on?pressable(round(p.TEAL,11,0),11,Palette.alpha(p.ON,0x40)):pressable(round(0x00000000,11,0),11,Palette.alpha(p.TEAL,0x22)));
             }
         }
     }
@@ -419,8 +441,8 @@ class Screen extends Activity {
     Switch toggle(){
         Switch s=new Switch(this);s.setText("");s.setShowText(false);
         int[][] states={{android.R.attr.state_checked},{}};
-        s.setThumbTintList(new ColorStateList(states,new int[]{TEAL,Color.WHITE}));
-        s.setTrackTintList(new ColorStateList(states,new int[]{0xFF5EEAD4,0xFFCBD5E1}));
+        s.setThumbTintList(new ColorStateList(states,new int[]{p.TEAL,p.THUMB}));
+        s.setTrackTintList(new ColorStateList(states,new int[]{p.TRACK_ON,p.TRACK}));
         s.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC_IN);
         return s;
     }
@@ -428,8 +450,8 @@ class Screen extends Activity {
     Switch switchRow(LinearLayout parent,String title,String subtitle,TextView[] outSubtitle){
         LinearLayout r=row(parent);r.setPadding(0,dp(6),0,dp(6));
         LinearLayout c=column();
-        TextView t=text(title,16.5f,INK,true);c.addView(t,wide());
-        TextView s=text(subtitle,13,MUTED,false);s.setPadding(0,dp(5),0,0);c.addView(s,wide());
+        TextView t=text(title,16.5f,p.INK,true);c.addView(t,wide());
+        TextView s=text(subtitle,13,p.MUTED,false);s.setPadding(0,dp(5),0,0);c.addView(s,wide());
         if(outSubtitle!=null)outSubtitle[0]=s;
         r.addView(c,weight(1));gap(r,12);
         Switch sw=toggle();r.addView(sw,new LinearLayout.LayoutParams(-2,-2));
@@ -460,12 +482,12 @@ class Screen extends Activity {
     }
 
     // ---- categories --------------------------------------------------------------------------
-    static int[] categoryColors(String category){
+    int[] categoryColors(String category){
         return switch(category){
-            case "delivery" -> new int[]{SKY,SKY_SOFT};
-            case "contact" -> new int[]{GREEN,GREEN_SOFT};
-            case "spam","collection" -> new int[]{RED,RED_SOFT};
-            default -> new int[]{SLATE,SLATE_SOFT};
+            case "delivery" -> new int[]{p.SKY,p.SKY_SOFT};
+            case "contact" -> new int[]{p.GREEN,p.GREEN_SOFT};
+            case "spam","collection" -> new int[]{p.RED,p.RED_SOFT};
+            default -> new int[]{p.SLATE,p.SLATE_SOFT};
         };
     }
 

@@ -81,7 +81,7 @@ class OpenAiRealtimeEngine extends SocketVoiceEngine {
         JSONObject input=obj("format",pcm,"turn_detection",JSONObject.NULL);
         if(!events.preview()){
             JSONObject transcription=obj("model","gpt-4o-mini-transcribe");
-            if(!language().transcriptionHint().isEmpty())transcription.put("language",language().transcriptionHint());
+            if(!language().transcriptionHint.isEmpty())transcription.put("language",language().transcriptionHint);
             input.put("transcription",transcription);
             input.put("turn_detection",turnDetection(legacyVad));
         }

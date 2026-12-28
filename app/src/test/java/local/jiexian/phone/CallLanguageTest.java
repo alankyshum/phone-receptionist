@@ -11,28 +11,31 @@ import static local.jiexian.phone.CallLanguage.CANTONESE;
 import static local.jiexian.phone.CallLanguage.ENGLISH;
 
 public class CallLanguageTest {
+    private static final LanguageRules SHIPPED=LanguageRules.saved(null,null);
+    private static CallLanguage of(String number,boolean hidden,String region){return CallLanguage.of(number,hidden,region,SHIPPED);}
+    private static CallLanguage of(ContactsHelper.Identity caller,String region){return CallLanguage.of(caller,region,SHIPPED);}
     @Test public void hongKongNumbersInEveryDialledFormGetCantonese(){
         for(String number:List.of("+85291234567","+852 9123 4567","85291234567","0085291234567","01185291234567")){
-            assertEquals(number,CANTONESE,CallLanguage.of(number,false,"US"));
-            assertEquals(number,CANTONESE,CallLanguage.of(number,false,"HK"));
+            assertEquals(number,CANTONESE,of(number,false,"US"));
+            assertEquals(number,CANTONESE,of(number,false,"HK"));
         }
     }
 
     @Test public void bareEightDigitsNeedAHongKongLine(){
-        assertEquals(CANTONESE,CallLanguage.of("91234567",false,"HK"));
-        assertEquals(ENGLISH,CallLanguage.of("91234567",false,"US"));
-        assertEquals(ENGLISH,CallLanguage.of("91234567",false,""));
+        assertEquals(CANTONESE,of("91234567",false,"HK"));
+        assertEquals(ENGLISH,of("91234567",false,"US"));
+        assertEquals(ENGLISH,of("91234567",false,""));
     }
 
     @Test public void everyOtherNumberGetsEnglish(){
         for(String number:List.of("+14155550123","14155550123","4155550123","(852) 555-0123","+18525550123",
                 "8525550123","+8613800138000","+85312345678","",  "anonymous")){
-            assertEquals(number,ENGLISH,CallLanguage.of(number,false,"US"));
+            assertEquals(number,ENGLISH,of(number,false,"US"));
         }
-        assertEquals(ENGLISH,CallLanguage.of("+85291234567",true,"HK"));
-        assertEquals(ENGLISH,CallLanguage.of((String)null,false,"HK"));
-        assertEquals(ENGLISH,CallLanguage.of((ContactsHelper.Identity)null,"HK"));
-        assertEquals(ENGLISH,CallLanguage.of(new ContactsHelper.Identity("91234567",1,"sip"),"HK"));
+        assertEquals(ENGLISH,of("+85291234567",true,"HK"));
+        assertEquals(ENGLISH,of((String)null,false,"HK"));
+        assertEquals(ENGLISH,of((ContactsHelper.Identity)null,"HK"));
+        assertEquals(ENGLISH,of(new ContactsHelper.Identity("91234567",1,"sip"),"HK"));
     }
 
     private static VoiceEngine.Events events(){
@@ -51,7 +54,7 @@ public class CallLanguageTest {
     }
     private static <T extends SocketVoiceEngine> T call(T engine,CallLanguage language){
         engine.callSettings=new VoiceEngine.CallSettings(engine.selected,"","rules",
-                Config.render(language==CANTONESE?Config.DEFAULT_GREETING_CANTONESE:Config.DEFAULT_GREETING,"Sam",language),
+                language.render(language.defaultGreeting,"Sam"),
                 "unknown caller","","","","medium",false,language);
         engine.ready=true;
         return engine;
@@ -168,17 +171,17 @@ public class CallLanguageTest {
     @Test public void silenceLinesAndGreetingsAreInTheCallLanguage(){
         var han=java.util.regex.Pattern.compile("\\p{IsHan}");
         for(int attempt=1;attempt<=2;attempt++){
-            assertTrue(han.matcher(SocketVoiceEngine.silenceWords(attempt,CANTONESE)).find());
-            assertFalse(han.matcher(SocketVoiceEngine.silenceWords(attempt,ENGLISH)).find());
+            assertTrue(han.matcher(CANTONESE.silenceWords(attempt)).find());
+            assertFalse(han.matcher(ENGLISH.silenceWords(attempt)).find());
             assertTrue(SocketVoiceEngine.silencePrompt(attempt,CANTONESE).startsWith(CANTONESE.directive()));
         }
         assertEquals("Hi, this is an AI assistant answering for Sam. Who's calling, and what is it about?",
-                Config.render(Config.DEFAULT_GREETING,"Sam",ENGLISH));
+                ENGLISH.render(ENGLISH.defaultGreeting,"Sam"));
         assertEquals("Hi, this is an AI assistant answering the phone. Who's calling, and what is it about?",
-                Config.render(Config.DEFAULT_GREETING," ",ENGLISH));
+                ENGLISH.render(ENGLISH.defaultGreeting," "));
         assertEquals("喂，你好，我係幫手接電話嘅AI助理。請問你係邊位，有咩事呢？",
-                Config.render(Config.DEFAULT_GREETING_CANTONESE,"",CANTONESE));
-        assertTrue(Config.validGreeting(Config.DEFAULT_GREETING));
-        assertTrue(Config.validGreeting(Config.DEFAULT_GREETING_CANTONESE));
+                CANTONESE.render(CANTONESE.defaultGreeting,""));
+        assertTrue(Config.validGreeting(ENGLISH.defaultGreeting));
+        assertTrue(Config.validGreeting(CANTONESE.defaultGreeting));
     }
 }

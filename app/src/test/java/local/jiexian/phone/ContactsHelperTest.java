@@ -148,7 +148,7 @@ public class ContactsHelperTest {
         }
     }
     @Test public void greetingsAcceptNeutralSpeechAndRejectNamedIdentityClaims(){
-        assertTrue(Config.validGreeting(Config.DEFAULT_GREETING));
+        assertTrue(Config.validGreeting(CallLanguage.ENGLISH.defaultGreeting));
         assertTrue(Config.validGreeting("您好，您也可以发 email。"));
         for(String text:List.of("  ","我是机主本人","机主就是我","机主本人","我是机主","我係機主","I am the owner","This is the owner speaking"))
             assertFalse(Config.validGreeting(text));

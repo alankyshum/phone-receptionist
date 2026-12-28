@@ -264,7 +264,7 @@ class DoubaoLiveEngine extends SocketVoiceEngine {
     @Override public boolean promptSilence(int attempt){
         if(!sessionReady || closed || ending)return false;
         try{
-            String words=silenceWords(attempt,language());
+            String words=language().silenceWords(attempt);
             silenceRequest="doubao-silence-"+(++silenceSeq);
             silenceInFlight=true;
             JSONObject body=obj("start",true,"content",words,"end",true);

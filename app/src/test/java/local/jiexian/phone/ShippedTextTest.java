@@ -20,9 +20,7 @@ public class ShippedTextTest {
     private static final String[][] ALLOWED={
             // Cantonese speech text
             {"CallLanguage.java","廣東話口語"},
-            {"SocketVoiceEngine.java","return attempt==1\\?\"喂？"},
-            {"Config.java","DEFAULT_GREETING_CANTONESE="},
-            {"Config.java","template\\.replace\\(\"幫\\{name\\}接電話\""},
+            {"CallLanguage.java","^\\s*\"(喂|幫)"},
             // Input matching
             {"Config.java","compact\\.matches\\("},
             {"DoubaoLiveEngine.java","Pattern\\.compile\\("},

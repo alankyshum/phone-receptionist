@@ -1,7 +1,6 @@
 package local.jiexian.phone;
 
 import android.app.AlertDialog;
-import android.graphics.Color;
 import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.content.*;
@@ -55,13 +54,13 @@ public final class RecordActivity extends Screen {
 
         LinearLayout head=card(body);
         LinearLayout badges=row(head);
-        categoryBadge=badge(badges,"",SLATE,SLATE_SOFT);
+        categoryBadge=badge(badges,"",p.SLATE,p.SLATE_SOFT);
         gap(badges,6);
-        callbackBadge=badge(badges,"Call back",Color.WHITE,AMBER);
-        if(!ended){gap(badges,6);badge(badges,"● In call",GREEN,GREEN_SOFT);}
-        TextView number=text(e.number().isBlank()?"Unknown number":e.number(),26,INK,true);
+        callbackBadge=badge(badges,"Call back",p.ON,p.AMBER);
+        if(!ended){gap(badges,6);badge(badges,"● In call",p.GREEN,p.GREEN_SOFT);}
+        TextView number=text(e.number().isBlank()?"Unknown number":e.number(),26,p.INK,true);
         number.setPadding(0,dp(14),0,dp(4));number.setTextIsSelectable(!e.number().isBlank());head.addView(number,wide());
-        head.addView(text(DateFormat.getDateTimeInstance(DateFormat.FULL,DateFormat.SHORT).format(new Date(e.started())),13.5f,MUTED,false),wide());
+        head.addView(text(DateFormat.getDateTimeInstance(DateFormat.FULL,DateFormat.SHORT).format(new Date(e.started())),13.5f,p.MUTED,false),wide());
         if(!e.number().isBlank()){
             LinearLayout actions=row(head);((LinearLayout.LayoutParams)actions.getLayoutParams()).topMargin=dp(14);
             Button dial=button(null,"Call back",Tone.PRIMARY,()->{
@@ -77,9 +76,9 @@ public final class RecordActivity extends Screen {
         }
 
         LinearLayout notes=section("Key points");
-        summary=text("",18,INK,false);summary.setLineSpacing(dp(5),1);summary.setTextIsSelectable(true);
+        summary=text("",18,p.INK,false);summary.setLineSpacing(dp(5),1);summary.setTextIsSelectable(true);
         summary.setPadding(0,dp(8),0,0);notes.addView(summary,wide());
-        statusLine=text("",13,MUTED,false);statusLine.setPadding(0,dp(12),0,0);notes.addView(statusLine,wide());
+        statusLine=text("",13,p.MUTED,false);statusLine.setPadding(0,dp(12),0,0);notes.addView(statusLine,wide());
         showMeta(e);
 
         File audio=Records.audio(this,id);

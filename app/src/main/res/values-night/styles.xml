@@ -1,0 +1,43 @@
+<resources>
+    <!-- Dark variant of values/styles.xml. -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorPrimary">#2DD4BF</item>
+        <item name="android:colorPrimaryDark">#0F141A</item>
+        <item name="android:colorAccent">#2DD4BF</item>
+        <item name="android:colorControlNormal">#9AA8BA</item>
+        <item name="android:colorControlActivated">#2DD4BF</item>
+        <item name="android:colorControlHighlight">#332DD4BF</item>
+        <item name="android:colorBackground">#0F141A</item>
+        <item name="android:windowBackground">#0F141A</item>
+        <item name="android:textColorPrimary">#F1F5F9</item>
+        <item name="android:textColorSecondary">#CBD5E1</item>
+        <item name="android:textColorTertiary">#9AA8BA</item>
+        <item name="android:textColorPrimaryInverse">#0B1220</item>
+        <item name="android:textColorHint">#7C8A9D</item>
+        <item name="android:textColorHighlight">#992DD4BF</item>
+        <item name="android:textColorLink">#2DD4BF</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:isLightTheme">false</item>
+        <item name="android:windowSoftInputMode">adjustResize|stateHidden</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <style name="AppDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackgroundFloating">#1A212B</item>
+        <item name="android:colorAccent">#2DD4BF</item>
+        <item name="android:colorPrimary">#2DD4BF</item>
+        <item name="android:colorControlActivated">#2DD4BF</item>
+        <item name="android:textColorPrimary">#F1F5F9</item>
+        <item name="android:textColorSecondary">#CBD5E1</item>
+        <item name="android:textColorHint">#7C8A9D</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:isLightTheme">false</item>
+    </style>
+</resources>

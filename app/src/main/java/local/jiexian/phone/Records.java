@@ -61,13 +61,18 @@ final class Records extends SQLiteOpenHelper {
     static String summaryCategory(String original,String proposed){
         return "collection".equals(original) || "spam".equals(original)?original:proposed;
     }
-    boolean summarized(String id,String original,DeepSeekSummary.Summary result){
+    boolean summarized(String id,String original,CallSummary.Summary result){
         ContentValues v=new ContentValues();
         v.put("category",summaryCategory(original,result.category()));
         v.put("note",cleanNote(result.note()));
         v.put("callback",result.callback()?1:0);
         if(getWritableDatabase().update("calls",v,"id=? AND ended>0 AND category=?",new String[]{id,original})==0)return false;
         changed();return true;
+    }
+    static final String ADD_SUMMARY_FAILURE="UPDATE calls SET status=status||char(10)||? WHERE id=? AND ended>0";
+    void summaryFailed(String id,String reason){
+        getWritableDatabase().execSQL(ADD_SUMMARY_FAILURE,new Object[]{"Summary failed: "+reason,id});
+        changed();
     }
     private Entry read(Cursor c) { return new Entry(c.getString(0),c.getLong(1),c.getLong(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getString(7),c.getInt(8)!=0); }
     private static final String FIELDS = "id,started,ended,number,category,note,transcript,status,callback";

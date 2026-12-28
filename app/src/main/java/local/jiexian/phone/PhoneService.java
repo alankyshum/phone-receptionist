@@ -165,7 +165,7 @@ public final class PhoneService extends InCallService {
         String provider=config.engine();
         // Decided from the number alone. The SIM region only matters for a bare 8-digit number.
         String region=ContactsHelper.lineRegion(getSystemService(android.telephony.TelephonyManager.class),caller.account());
-        CallLanguage language=CallLanguage.of(caller,region);
+        CallLanguage language=CallLanguage.of(caller,region,config.languageRules());
         return new VoiceEngine.CallSettings(new VoiceEngine.Selection(provider,config.model(provider),config.voice(provider)),
                 config.prefs.getString(Config.field(provider,"key"),""),config.rules(),config.greeting(language),
                 caller.callerContext(lookup==null?ContactsHelper.Match.UNAVAILABLE:lookup.result),
@@ -373,6 +373,7 @@ public final class PhoneService extends InCallService {
     }
     private final Runnable deferredInit=()->{
         if(current!=this)return;
+        config.migrate();
         LineAccess.connect();
         NotificationManager nm=getSystemService(NotificationManager.class);
         ensureChannel(nm);
@@ -992,7 +993,7 @@ public final class PhoneService extends InCallService {
         boolean heardCaller=!lastCaller.isBlank() || (silence!=null && silence.heardCaller());
         if(saved && ResultNotice.eligible(audioStarted,test,notes.category,state,heardCaller))ResultNotice.publish(this,id,false);
         silence=null;handback=false;
-        if(saved && audioStarted && !test)DeepSeekSummary.afterCall(config,id,notes.category,notes.note,text);
+        if(saved && audioStarted && !test)CallSummary.afterCall(config,id,notes.category,notes.note,text);
         automaticAttempt=false;endRequested=false;disconnecting=false;ringerSilenced=false;
         target=null;answerSent=false;audioStarted=false;test=false;saved=false;outcome.reset();expectedLine=null;lookup=null;phase="";text="";lastCaller="";
         if(showReason || !state.equals("Answered by you or another app"))lastStatus=state;

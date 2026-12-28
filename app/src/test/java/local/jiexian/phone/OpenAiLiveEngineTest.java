@@ -10,7 +10,7 @@ public class OpenAiLiveEngineTest {
     private final List<JSONObject> sent=new ArrayList<>();
     private final List<String> actions=new ArrayList<>();
     private String captions="",lastCaller="",failure="",commandFailure="";
-    private static final String SAMPLE=VoicePreview.sample(Config.DEFAULT_GREETING);
+    private static final String SAMPLE=VoicePreview.sample(CallLanguage.ENGLISH.defaultGreeting);
     private final PhoneService.CallOutcome outcome=new PhoneService.CallOutcome();
     private Boolean graceful;
     private long now;

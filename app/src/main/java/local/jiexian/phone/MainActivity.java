@@ -3,7 +3,6 @@ package local.jiexian.phone;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -27,7 +26,6 @@ public final class MainActivity extends Screen {
     private EditText guideText;
     private String draftCall="";
     private Switch auto;
-    private Config config;
     private boolean drawing;
     private String historyKey="",callState="",captionsShown="";
     private Boolean micOpen,armShown;
@@ -37,7 +35,7 @@ public final class MainActivity extends Screen {
     private final ChipRow chips=new ChipRow(chipRetry);
 
     @Override public void onCreate(Bundle b){
-        super.onCreate(b);config=new Config(this);LineAccess.init(this);
+        super.onCreate(b);LineAccess.init(this);
         buildHeader();
         buildCallCard();
         buildOverview();
@@ -53,9 +51,9 @@ public final class MainActivity extends Screen {
         top.setVisibility(View.VISIBLE);top.setPadding(dp(20),dp(14),dp(16),dp(6));
         LinearLayout r=row(top);
         LinearLayout titles=column();
-        titles.addView(text("Phone Receptionist",27,INK,true),wide());
+        titles.addView(text("Phone Receptionist",27,p.INK,true),wide());
         LinearLayout sub=row(titles);sub.setPadding(0,dp(8),0,0);
-        engineBadge=badge(sub,"",TEAL,TEAL_SOFT);
+        engineBadge=badge(sub,"",p.TEAL,p.TEAL_SOFT);
         r.addView(titles,weight(1));
         Button settings=small(r,"Settings and voices",Tone.OUTLINE,()->startActivity(new Intent(this,SettingsActivity.class)));
         settings.setMinHeight(dp(42));settings.setMinimumHeight(dp(42));
@@ -64,9 +62,9 @@ public final class MainActivity extends Screen {
     private void buildCallCard(){
         callCard=card(body);callCard.setVisibility(View.GONE);
         LinearLayout head=row(callCard);
-        callBadge=badge(head,"",AMBER,AMBER_SOFT);
+        callBadge=badge(head,"",p.AMBER,p.AMBER_SOFT);
         spacer(head);
-        callText=text("",17,INK,true);callText.setPadding(0,dp(12),0,dp(2));callCard.addView(callText,wide());
+        callText=text("",17,p.INK,true);callText.setPadding(0,dp(12),0,dp(2));callCard.addView(callText,wide());
 
         captionScroll=new CaptionScroll(this,dp(300));captionScroll.setVerticalScrollBarEnabled(false);
         captionScroll.setNestedScrollingEnabled(true);
@@ -77,8 +75,8 @@ public final class MainActivity extends Screen {
 
         coaching=column();coaching.setVisibility(View.GONE);
         LinearLayout.LayoutParams clp=wide();clp.topMargin=dp(14);callCard.addView(coaching,clp);
-        coaching.setBackground(round(FIELD,16,LINE));coaching.setPadding(dp(12),dp(10),dp(12),dp(12));
-        TextView title=text("Live text guidance",13.5f,BODY,true);title.setPadding(0,dp(2),0,0);coaching.addView(title,wide());
+        coaching.setBackground(round(p.FIELD,16,p.LINE));coaching.setPadding(dp(12),dp(10),dp(12),dp(12));
+        TextView title=text("Live text guidance",13.5f,p.BODY,true);title.setPadding(0,dp(2),0,0);coaching.addView(title,wide());
         Flow quick=flow(coaching,8,8);
         for(int i=0;i<3;i++){
             TextView chip=chip(quick,"",()->{});
@@ -147,10 +145,10 @@ public final class MainActivity extends Screen {
     private void buildOverview(){
         LinearLayout box=section("Status");
         Flow pills=flow(box,8,8);
-        audioPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(audioPill);
-        contactsPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(contactsPill);
-        keyPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(keyPill);
-        overlayPill=badge(null,"",GREEN,GREEN_SOFT);pills.addView(overlayPill);
+        audioPill=badge(null,"",p.GREEN,p.GREEN_SOFT);pills.addView(audioPill);
+        contactsPill=badge(null,"",p.GREEN,p.GREEN_SOFT);pills.addView(contactsPill);
+        keyPill=badge(null,"",p.GREEN,p.GREEN_SOFT);pills.addView(keyPill);
+        overlayPill=badge(null,"",p.GREEN,p.GREEN_SOFT);pills.addView(overlayPill);
         lineStatus=note(box,"");lineStatus.setPadding(0,dp(10),0,0);
         permissionBox=column();box.addView(permissionBox,wide());
         grant=button(permissionBox,"Allow phone audio",Tone.WARN,LineAccess::request);
@@ -184,8 +182,8 @@ public final class MainActivity extends Screen {
         divider(box);
         LinearLayout armRow=row(box);
         LinearLayout armText=column();
-        armText.addView(text("Audio playback test",14.5f,INK,true),wide());
-        TextView armSub=text("The next unknown call is answered and plays your voice back",12.5f,MUTED,false);armSub.setPadding(0,dp(4),0,0);armText.addView(armSub,wide());
+        armText.addView(text("Audio playback test",14.5f,p.INK,true),wide());
+        TextView armSub=text("The next unknown call is answered and plays your voice back",12.5f,p.MUTED,false);armSub.setPadding(0,dp(4),0,0);armText.addView(armSub,wide());
         armRow.addView(armText,weight(1));gap(armRow,10);
         arm=small(armRow,"Test playback",Tone.OUTLINE,()->{
             boolean enable=!PhoneService.armed();PhoneService.arm(enable);
@@ -193,8 +191,8 @@ public final class MainActivity extends Screen {
             if(enable)LineAccess.main.postDelayed(expiry,120050);
             render();
         });
-        armNote=text("The first unknown call in the next two minutes can be answered automatically. After the tone, say a sentence and pause to hear it played back.",13,AMBER,false);
-        armNote.setBackground(round(AMBER_SOFT,12,0));armNote.setPadding(dp(12),dp(10),dp(12),dp(10));
+        armNote=text("The first unknown call in the next two minutes can be answered automatically. After the tone, say a sentence and pause to hear it played back.",13,p.AMBER,false);
+        armNote.setBackground(round(p.AMBER_SOFT,12,0));armNote.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout.LayoutParams alp=wide();alp.topMargin=dp(10);box.addView(armNote,alp);armNote.setVisibility(View.GONE);
     }
 
@@ -209,7 +207,7 @@ public final class MainActivity extends Screen {
 
     private void buildHistory(){
         LinearLayout head=row(body);head.setPadding(dp(4),dp(22),dp(4),dp(2));
-        head.addView(text("Call history",17,INK,true));
+        head.addView(text("Call history",17,p.INK,true));
         history=column();body.addView(history,wide());
     }
 
@@ -232,18 +230,18 @@ public final class MainActivity extends Screen {
         boolean keyed=config.hasCredentials(engine);
         String name=Config.providerDisplayName(engine);
         engineBadge.setText(name+" · "+config.model(engine));
-        restyle(audioPill,lineReady?"● Phone audio · ready":"● Phone audio · not ready",lineReady?GREEN:AMBER,lineReady?GREEN_SOFT:AMBER_SOFT);
-        restyle(contactsPill,permitted?"● Contacts · allowed":"● Contacts · not allowed",permitted?GREEN:AMBER,permitted?GREEN_SOFT:AMBER_SOFT);
-        restyle(keyPill,"● "+name+" · "+(keyed?"saved":"missing"),keyed?GREEN:AMBER,keyed?GREEN_SOFT:AMBER_SOFT);
+        restyle(audioPill,lineReady?"● Phone audio · ready":"● Phone audio · not ready",lineReady?p.GREEN:p.AMBER,lineReady?p.GREEN_SOFT:p.AMBER_SOFT);
+        restyle(contactsPill,permitted?"● Contacts · allowed":"● Contacts · not allowed",permitted?p.GREEN:p.AMBER,permitted?p.GREEN_SOFT:p.AMBER_SOFT);
+        restyle(keyPill,"● "+name+" · "+(keyed?"saved":"missing"),keyed?p.GREEN:p.AMBER,keyed?p.GREEN_SOFT:p.AMBER_SOFT);
         String baseStatus=setupNotice.isEmpty()?LineAccess.status:(LineAccess.status+" · "+setupNotice);
         lineStatus.setText(baseStatus+(permitted?"":" · without contacts access you can only hand calls over manually"));
-        lineStatus.setTextColor(lineReady?MUTED:AMBER);
+        lineStatus.setTextColor(lineReady?p.MUTED:p.AMBER);
         grant.setVisibility(lineReady?View.GONE:View.VISIBLE);
         contacts.setVisibility(permitted?View.GONE:View.VISIBLE);
         lineRegion.setVisibility(simRegion?View.GONE:View.VISIBLE);
         keyButton.setVisibility(keyed?View.GONE:View.VISIBLE);
         boolean overlay=CallOverlay.allowed(this);
-        restyle(overlayPill,overlay?"● Call overlay · on":"● Call overlay · off",overlay?GREEN:AMBER,overlay?GREEN_SOFT:AMBER_SOFT);
+        restyle(overlayPill,overlay?"● Call overlay · on":"● Call overlay · off",overlay?p.GREEN:p.AMBER,overlay?p.GREEN_SOFT:p.AMBER_SOFT);
         overlayGrant.setVisibility(overlay?View.GONE:View.VISIBLE);
         permissionBox.setVisibility(lineReady && permitted && simRegion && keyed && overlay?View.GONE:View.VISIBLE);
         autoSubtitle.setText("Answers after "+config.ringDelaySec()+" seconds of ringing · saved contacts are never picked up");
@@ -283,14 +281,14 @@ public final class MainActivity extends Screen {
             if(!state.equals(callState)){
                 callState=state;
                 switch(state){
-                    case "ring" -> {restyle(callBadge,"● Incoming call",AMBER,AMBER_SOFT);callCard.setBackground(round(CARD,20,0xFFFCD34D));}
-                    case "talk" -> {restyle(callBadge,"● Assistant on the call",GREEN,GREEN_SOFT);callCard.setBackground(round(CARD,20,0xFF86EFAC));}
-                    case "connect","live" -> {restyle(callBadge,"● Handling call",TEAL,TEAL_SOFT);callCard.setBackground(round(CARD,20,0xFF5EEAD4));}
-                    default -> {restyle(callBadge,"Last handled call",SLATE,SLATE_SOFT);callCard.setBackground(round(CARD,20,LINE));}
+                    case "ring" -> {restyle(callBadge,"● Incoming call",p.AMBER,p.AMBER_SOFT);callCard.setBackground(round(p.CARD,20,p.AMBER_LINE));}
+                    case "talk" -> {restyle(callBadge,"● Assistant on the call",p.GREEN,p.GREEN_SOFT);callCard.setBackground(round(p.CARD,20,p.GREEN_LINE));}
+                    case "connect","live" -> {restyle(callBadge,"● Handling call",p.TEAL,p.TEAL_SOFT);callCard.setBackground(round(p.CARD,20,p.TEAL_LINE));}
+                    default -> {restyle(callBadge,"Last handled call",p.SLATE,p.SLATE_SOFT);callCard.setBackground(round(p.CARD,20,p.LINE));}
                 }
             }
             callText.setText(phase.isEmpty()?"Handling call":phase);
-            callText.setTextColor("ended".equals(state)?BODY:INK);
+            callText.setTextColor("ended".equals(state)?p.BODY:p.INK);
         }
         ringRow.setVisibility(ringing && !running?View.VISIBLE:View.GONE);
         boolean coachingVisible=!draftCall.isEmpty();
@@ -334,29 +332,29 @@ public final class MainActivity extends Screen {
         var entries=Records.get(this).recent();
         if(entries.isEmpty()){
             LinearLayout empty=card(history);empty.setGravity(Gravity.CENTER_HORIZONTAL);empty.setPadding(dp(20),dp(30),dp(20),dp(30));
-            TextView icon=text("☎",30,TEAL,false);icon.setGravity(Gravity.CENTER);
-            icon.setBackground(round(TEAL_WASH,999,0));
+            TextView icon=text("☎",30,p.TEAL,false);icon.setGravity(Gravity.CENTER);
+            icon.setBackground(round(p.TEAL_WASH,999,0));
             empty.addView(icon,new LinearLayout.LayoutParams(dp(60),dp(60)));
-            TextView t=text("No calls yet",16,INK,true);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(14),0,0);empty.addView(t,wide());
-            TextView s=text("Summaries and captions of handled calls appear here",13.5f,MUTED,false);s.setGravity(Gravity.CENTER);s.setPadding(0,dp(6),0,0);
+            TextView t=text("No calls yet",16,p.INK,true);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(14),0,0);empty.addView(t,wide());
+            TextView s=text("Summaries and captions of handled calls appear here",13.5f,p.MUTED,false);s.setGravity(Gravity.CENTER);s.setPadding(0,dp(6),0,0);
             empty.addView(s,wide());
             return;
         }
         for(Records.Recent e:entries){
             LinearLayout item=column();
-            item.setBackground(pressable(round(CARD,18,LINE),18,0x220F766E));
+            item.setBackground(pressable(round(p.CARD,18,p.LINE),18,Palette.alpha(p.TEAL,0x22)));
             item.setPadding(dp(16),dp(14),dp(16),dp(15));
             LinearLayout.LayoutParams lp=wide();lp.topMargin=dp(10);history.addView(item,lp);
             LinearLayout first=row(item);
             String category=e.category().isBlank()?"Phone Receptionist":e.category();
             int[] colors=categoryColors(category);
             badge(first,SocketVoiceEngine.categoryLabel(category),colors[0],colors[1]);
-            if(e.callback()){gap(first,6);badge(first,"Call back",Color.WHITE,AMBER);}
+            if(e.callback()){gap(first,6);badge(first,"Call back",p.ON,p.AMBER);}
             gap(first,10);
-            TextView number=text(e.displayNumber(),16,INK,true);number.setSingleLine(true);number.setEllipsize(TextUtils.TruncateAt.END);
+            TextView number=text(e.displayNumber(),16,p.INK,true);number.setSingleLine(true);number.setEllipsize(TextUtils.TruncateAt.END);
             first.addView(number,weight(1));gap(first,8);
-            first.addView(text(stamp(e.started()),12.5f,MUTED,false));
-            TextView summary=text(e.summary(),14.5f,BODY,false);summary.setMaxLines(2);summary.setEllipsize(TextUtils.TruncateAt.END);
+            first.addView(text(stamp(e.started()),12.5f,p.MUTED,false));
+            TextView summary=text(e.summary(),14.5f,p.BODY,false);summary.setMaxLines(2);summary.setEllipsize(TextUtils.TruncateAt.END);
             summary.setPadding(0,dp(10),0,0);item.addView(summary,wide());
             item.setOnClickListener(v->startActivity(new Intent(this,RecordActivity.class).putExtra("id",e.id())));
         }

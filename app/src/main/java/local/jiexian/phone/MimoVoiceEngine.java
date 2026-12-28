@@ -170,7 +170,7 @@ class MimoVoiceEngine extends SocketVoiceEngine {
         if(!ready || closed || ending || callerSpeaking
                 || pendingWorkerTurns.get()>0 || hasActivePlaybackBatch()
                 || activeAsr!=null || activeChat!=null || activeTts!=null)return false;
-        String words=silenceWords(attempt,language());
+        String words=language().silenceWords(attempt);
         final String cmd="mimo-silence-"+(++silenceSeq);
         silenceRequest=cmd;
         postToMain(()->{if(!closed)events.silenceReceipt(cmd,true);});

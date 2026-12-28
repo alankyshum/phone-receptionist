@@ -301,9 +301,6 @@ class QuickChips {
                 && config.hasKey(active)){
             return chatEndpoint(config,active)!=null?active:null;
         }
-        // Never leak captions to an unselected provider's leftover key; only use DeepSeek if post-call summary is explicitly enabled.
-        if(Config.DOUBAO.equals(active) && config.prefs.getBoolean("summary",false) && config.hasKey(Config.DEEPSEEK))
-            return chatEndpoint(config,Config.DEEPSEEK)!=null?Config.DEEPSEEK:null;
         return null;
     }
     private String provider(){return resolveChipsProvider(config);}
@@ -343,12 +340,6 @@ class QuickChips {
         }
         if((Config.OPENAI.equals(active) || Config.QWEN.equals(active) || Config.MIMO.equals(active)) && activeHasKey){
             return deriveChatEndpoint(active,activeBase)!=null?active:null;
-        }
-        boolean summaryOn=Boolean.TRUE.equals(stored.get("summary"));
-        boolean dsHasKey=stored.get(Config.field(Config.DEEPSEEK,"key")) instanceof String dk && !dk.isEmpty();
-        String dsBase=stored.get(Config.field(Config.DEEPSEEK,"baseUrl")) instanceof String du?du:"";
-        if(Config.DOUBAO.equals(active) && summaryOn && dsHasKey){
-            return deriveChatEndpoint(Config.DEEPSEEK,dsBase)!=null?Config.DEEPSEEK:null;
         }
         return null;
     }
@@ -451,7 +442,6 @@ class QuickChips {
         String model=switch(provider){
             case Config.QWEN -> Config.QWEN_CHAT_MODEL;
             case Config.MIMO -> Config.MIMO_MODEL;
-            case Config.DEEPSEEK -> config==null?"deepseek-flash":config.model(Config.DEEPSEEK);
             default -> OPENAI_MODEL;
         };
         JSONObject payload=new JSONObject().put("model",model).put("messages",messages)
@@ -467,7 +457,6 @@ class QuickChips {
     static String deriveChatEndpoint(String provider,String rawCustom){
         String defaultUrl=switch(provider){
             case Config.QWEN -> "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
-            case Config.DEEPSEEK -> "https://api.deepseek.com/chat/completions";
             case Config.MIMO -> MimoVoiceEngine.DEFAULT_BASE+"/chat/completions";
             default -> "https://api.openai.com/v1/chat/completions";
         };

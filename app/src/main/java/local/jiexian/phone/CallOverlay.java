@@ -53,7 +53,6 @@ import android.window.OnBackInvokedDispatcher;
  * <p>All entry points run on the main thread; the class never holds or casts to an Activity.
  */
 final class CallOverlay implements ComponentCallbacks {
-    private static final int RING=0xFFFCD34D, CONNECT=0xFF5EEAD4, TALK=0xFF86EFAC;
     /** A chip label that just changed stays put this long, so a tap never lands on a jumping button. */
     static final long CHIP_HOLD_MS=1200;
 
@@ -97,13 +96,19 @@ final class CallOverlay implements ComponentCallbacks {
         boolean ringing=service.ringing(),running=service.running();
         if(!shouldShow(allowed(context),ringing || running)){hide();return;}
         boolean ring=splitStage(ringing,running);
-        if(shown!=null && !shown.callId.equals(id))hide();
+        // A new call, or a theme change (from Settings or the system), needs a freshly painted window.
+        if(shown!=null && (!shown.callId.equals(id)
+                || shown.p.dark!=Theme.dark(shown.config.theme(),Theme.uiMode(context.getApplicationContext()))))hide();
         if(shown==null){
             Context app=context.getApplicationContext();
             Display display=app.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
             if(display==null)return;
             Context window=app.createDisplayContext(display).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,null);
-            CallOverlay overlay=new CallOverlay(new ContextThemeWrapper(window,R.style.AppTheme),id,service.config);
+            // A service has no activity theme: resolve light or dark here and pin it on the window context.
+            ContextThemeWrapper themed=new ContextThemeWrapper(window,R.style.AppTheme);
+            boolean dark=Theme.dark(service.config.theme(),Theme.uiMode(app));
+            themed.applyOverrideConfiguration(Theme.override(dark));
+            CallOverlay overlay=new CallOverlay(themed,id,service.config,Palette.of(dark));
             overlay.prepareWindow();
             overlay.render(service,ring);overlay.measurePosition();overlay.attach();
         }else shown.render(service,ring);
@@ -134,6 +139,7 @@ final class CallOverlay implements ComponentCallbacks {
     private final Context app,ctx,window;
     private final String callId;
     private final Ui ui;
+    private final Palette p;
     private final WindowManager wm;
     private final Config config;
     private final WindowManager.LayoutParams params=new WindowManager.LayoutParams();
@@ -217,9 +223,9 @@ final class CallOverlay implements ComponentCallbacks {
         }
     }
 
-    CallOverlay(ContextThemeWrapper theme,String callId,Config serviceConfig){
+    CallOverlay(ContextThemeWrapper theme,String callId,Config serviceConfig,Palette palette){
         window=theme.getBaseContext();this.callId=callId;
-        app=window.getApplicationContext();ctx=theme;ui=new Ui(ctx);
+        app=window.getApplicationContext();ctx=theme;p=palette;ui=new Ui(ctx,p);
         wm=(WindowManager)window.getSystemService(Context.WINDOW_SERVICE);
         config=serviceConfig!=null?serviceConfig:new Config(app);
         shadow=dp(8);
@@ -293,8 +299,11 @@ final class CallOverlay implements ComponentCallbacks {
             params.width=cardWidth+2*shadow; // Transparent margin so the card's shadow is not clipped.
         }
     }
-    @Override public void onConfigurationChanged(Configuration config){
-        if(currentWindow())resize();
+    @Override public void onConfigurationChanged(Configuration changed){
+        if(!currentWindow())return;
+        if(Theme.dark(config.theme(),changed.uiMode)!=p.dark){
+            hide();LineAccess.main.post(()->refresh(app));
+        }else resize();
     }
     @Override public void onLowMemory(){}
     private void resize(){
@@ -398,16 +407,16 @@ final class CallOverlay implements ComponentCallbacks {
 
         LinearLayout bar=ui.column();bar.setOnTouchListener(new Drag());
         card.addView(bar,wide());
-        View handle=new View(ctx);handle.setBackground(ui.round(FIELD_LINE,2,0));
+        View handle=new View(ctx);handle.setBackground(ui.round(p.FIELD_LINE,2,0));
         LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(dp(36),dp(4));
         hl.gravity=Gravity.CENTER_HORIZONTAL;hl.topMargin=dp(2);hl.bottomMargin=dp(8);bar.addView(handle,hl);
         LinearLayout title=ui.row();bar.addView(title,wide());
-        badge=ui.badge("",AMBER,AMBER_SOFT);title.addView(badge,new LinearLayout.LayoutParams(-2,-2));
-        number=ui.text("",15,INK,true);number.setSingleLine(true);number.setEllipsize(TextUtils.TruncateAt.END);
+        badge=ui.badge("",p.AMBER,p.AMBER_SOFT);title.addView(badge,new LinearLayout.LayoutParams(-2,-2));
+        number=ui.text("",15,p.INK,true);number.setSingleLine(true);number.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nl=weight(1);nl.leftMargin=dp(8);nl.rightMargin=dp(6);title.addView(number,nl);
         Button fold=compact(ui.small("Hide",Tone.OUTLINE,this::collapse));
         title.addView(fold,new LinearLayout.LayoutParams(-2,-2));
-        phaseText=ui.text("",13.5f,BODY,false);phaseText.setPadding(0,dp(8),0,dp(2));phaseText.setMaxLines(2);
+        phaseText=ui.text("",13.5f,p.BODY,false);phaseText.setPadding(0,dp(8),0,dp(2));phaseText.setMaxLines(2);
         phaseText.setEllipsize(TextUtils.TruncateAt.END);bar.addView(phaseText,wide());
 
         // Stage one: while it rings, a full-width hero AI button on top, and left-reject / right-answer below.
@@ -422,7 +431,7 @@ final class CallOverlay implements ComponentCallbacks {
         answerSelf=subBig(ui.button("I'll answer",Tone.GO,()->{PhoneService s=boundService();if(s!=null)s.action("self",callId);}));
         LinearLayout.LayoutParams ol=new LinearLayout.LayoutParams(0,-2,1);ol.leftMargin=dp(10);bottomRow.addView(answerSelf,ol);
 
-        capsule=ui.text("",14,INK,true);capsule.setSingleLine(true);capsule.setGravity(Gravity.CENTER);
+        capsule=ui.text("",14,p.INK,true);capsule.setSingleLine(true);capsule.setGravity(Gravity.CENTER);
         capsule.setPadding(dp(14),dp(10),dp(14),dp(10));capsule.setElevation(dp(8));capsule.setMinHeight(dp(44));
         capsule.setOnTouchListener(new Drag());capsule.setOnClickListener(v->expand());
         capsule.setContentDescription("Expand call overlay");
@@ -438,11 +447,11 @@ final class CallOverlay implements ComponentCallbacks {
         captionBox=ui.column();captionBox.setPadding(0,0,0,dp(4));
         captionScroll.addView(captionBox,new FrameLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams sl=wide();sl.topMargin=dp(4);talk.addView(captionScroll,sl);
-        empty=ui.text("Listening to both sides. Live captions appear here…",13,MUTED,false);
-        empty.setBackground(ui.round(FIELD,12,LINE));empty.setPadding(dp(12),dp(10),dp(12),dp(10));
+        empty=ui.text("Listening to both sides. Live captions appear here…",13,p.MUTED,false);
+        empty.setBackground(ui.round(p.FIELD,12,p.LINE));empty.setPadding(dp(12),dp(10),dp(12),dp(10));
         LinearLayout.LayoutParams el=wide();el.topMargin=dp(10);talk.addView(empty,el);
 
-        coaching=ui.column();coaching.setBackground(ui.round(FIELD,16,LINE));coaching.setPadding(dp(10),dp(8),dp(10),dp(10));
+        coaching=ui.column();coaching.setBackground(ui.round(p.FIELD,16,p.LINE));coaching.setPadding(dp(10),dp(8),dp(10),dp(10));
         LinearLayout.LayoutParams gl=wide();gl.topMargin=dp(10);talk.addView(coaching,gl);
         Flow quick=new Flow(ctx,dp(6),dp(6));coaching.addView(quick,wide());
         for(int i=0;i<3;i++){
@@ -499,7 +508,7 @@ final class CallOverlay implements ComponentCallbacks {
     }
     /** Status-coloured outline over a white card; the elevation adds a soft shadow underneath. */
     private GradientDrawable frame(int accent,float radius){
-        GradientDrawable g=ui.round(CARD,radius,0);g.setStroke(dp(2),accent);return g;
+        GradientDrawable g=ui.round(p.CARD,radius,0);g.setStroke(dp(2),accent);return g;
     }
 
     // ---- actions -----------------------------------------------------------------------------
@@ -550,14 +559,14 @@ final class CallOverlay implements ComponentCallbacks {
             String next=ring?"ring":available?"talk":"connect";
             if(!next.equals(state)){
                 state=next;
-                int accent=CONNECT;
+                int accent=p.TEAL_LINE;
                 switch(next){
-                    case "ring" -> {ui.restyle(badge,"● Incoming call",AMBER,AMBER_SOFT);accent=RING;}
-                    case "talk" -> {ui.restyle(badge,"● AI answering",GREEN,GREEN_SOFT);accent=TALK;}
-                    default -> ui.restyle(badge,"● Connecting",TEAL,TEAL_SOFT);
+                    case "ring" -> {ui.restyle(badge,"● Incoming call",p.AMBER,p.AMBER_SOFT);accent=p.AMBER_LINE;}
+                    case "talk" -> {ui.restyle(badge,"● AI answering",p.GREEN,p.GREEN_SOFT);accent=p.GREEN_LINE;}
+                    default -> ui.restyle(badge,"● Connecting",p.TEAL,p.TEAL_SOFT);
                 }
                 card.setBackground(frame(accent,22));
-                capsule.setBackground(ui.pressable(frame(accent,999),999,0x260F766E));
+                capsule.setBackground(ui.pressable(frame(accent,999),999,Palette.alpha(p.TEAL,0x26)));
             }
             number.setText(service.callerNumber());
             String phase=service.phase();

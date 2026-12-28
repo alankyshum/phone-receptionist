@@ -29,7 +29,7 @@ final class VoicePreview implements VoiceEngine.Events {
     }
     static String sample(String greeting){
         String hello=greeting.trim();
-        if(hello.isEmpty())hello=Config.render(Config.DEFAULT_GREETING,"",CallLanguage.ENGLISH);
+        if(hello.isEmpty())hello=CallLanguage.ENGLISH.render(CallLanguage.ENGLISH.defaultGreeting,"");
         if(!Config.validGreeting(hello))return null;
         return hello+" They can't take the call right now, but you can tell me and I'll pass it on.";
     }

@@ -30,9 +30,7 @@ final class Config {
     static final String[] VOICES={"marin","cedar","stone","pearl","willow","vesper","quartz","ripple","beacon","halo",
             "gleam","meridian","tempo","senda","lino","yaz","orkun","sandeul","aabha","yomna","nader","bailin","tanyang",
             "coral","sage","ash","ballad","verse","alloy","echo","shimmer"};
-    static final String OPENAI="openai", GEMINI="gemini", DEEPSEEK="deepseek", QWEN="qwen", DOUBAO="doubao", MIMO="mimo";
-    static final String DEFAULT_GREETING="Hi, this is an AI assistant answering for {name}. Who's calling, and what is it about?";
-    static final String DEFAULT_GREETING_CANTONESE="喂，你好，我係幫{name}接電話嘅AI助理。請問你係邊位，有咩事呢？";
+    static final String OPENAI="openai", GEMINI="gemini", QWEN="qwen", DOUBAO="doubao", MIMO="mimo";
     static final int[] CALL_LIMIT_MINUTES={3,5,10};
     static final int DEFAULT_CALL_LIMIT_MINUTES=10;
     static final String[] GEMINI_VOICES={"Aoede","Puck","Charon","Kore","Fenrir","Leda","Zephyr"};
@@ -69,9 +67,6 @@ final class Config {
             }
             edit.putBoolean("migratedGptLive12",true).apply();
         }
-        String field=field(DEEPSEEK,"model");
-        String saved=prefs.getString(field,null);
-        if("deepseek-chat".equals(saved))prefs.edit().putString(field,migratedModel(DEEPSEEK,saved)).apply();
         modelsChecked=true;
     }
     String defaultRules() {
@@ -103,20 +98,16 @@ final class Config {
                 && !compact.matches(".*([机機]主本人|我(就|正)?(是|係)(这部手机的?|這部手機的?)?([机機]主|本人)|[机機]主(就)?是我).*");
     }
     String ownerName(){return prefs.getString("ownerName","").trim();}
-    static String greetingKey(CallLanguage language){return language==CallLanguage.CANTONESE?"greetingCantonese":"greeting";}
-    static String defaultGreeting(CallLanguage language){return language==CallLanguage.CANTONESE?DEFAULT_GREETING_CANTONESE:DEFAULT_GREETING;}
     /** The saved greeting with {name} still in it. */
     String greetingTemplate(CallLanguage language){
-        String saved=prefs.getString(greetingKey(language),defaultGreeting(language));
-        return validGreeting(saved)?saved:defaultGreeting(language);
+        String saved=prefs.getString(language.greetingKey,language.defaultGreeting);
+        return validGreeting(saved)?saved:language.defaultGreeting;
     }
-    static String render(String template,String name,CallLanguage language){
-        String clean=name==null?"":name.trim();
-        if(!clean.isEmpty())return template.replace("{name}",clean);
-        if(language==CallLanguage.CANTONESE)return template.replace("幫{name}接電話","幫手接電話").replace("{name}","機主");
-        return template.replace("answering for {name}","answering the phone").replace("{name}","the person you called");
+    String greeting(CallLanguage language){return language.render(greetingTemplate(language),ownerName());}
+    LanguageRules languageRules(){
+        return LanguageRules.saved(prefs.getString("defaultLanguage",null),prefs.getString("languageOverrides",null));
     }
-    String greeting(CallLanguage language){return render(greetingTemplate(language),ownerName(),language);}
+    String theme(){return prefs.getString("theme",Theme.SYSTEM);}
     int maxCallMinutes(){
         int saved=prefs.getInt("maxCallMinutes",DEFAULT_CALL_LIMIT_MINUTES);
         for(int allowed:CALL_LIMIT_MINUTES)if(allowed==saved)return saved;
@@ -131,7 +122,6 @@ final class Config {
             case QWEN -> QWEN_MODEL;
             case DOUBAO -> DOUBAO_MODEL;
             case MIMO -> MIMO_MODEL;
-            case DEEPSEEK -> "deepseek-flash";
             default -> DEFAULT_MODEL;
         };
         String saved=prefs.getString(field(provider,"model"),fallback);
@@ -157,7 +147,6 @@ final class Config {
         return model!=null && model.trim().toLowerCase(java.util.Locale.ROOT).startsWith("gpt-live");
     }
     static String migratedModel(String provider,String saved){
-        if(DEEPSEEK.equals(provider) && "deepseek-chat".equals(saved))return "deepseek-flash";
         if(OPENAI.equals(provider) && saved!=null)return canonicalOpenAiModel(saved);
         return saved;
     }
@@ -265,7 +254,6 @@ final class Config {
             case DOUBAO -> "ByteDance Doubao";
             case MIMO -> "Xiaomi MiMo";
             case GEMINI -> "Gemini Live";
-            case DEEPSEEK -> "DeepSeek";
             default -> "OpenAI";
         };
     }
@@ -274,13 +262,27 @@ final class Config {
         if(DOUBAO.equals(provider))return hasKey(DOUBAO) && !appId(DOUBAO).isBlank();
         return hasKey(provider);
     }
-    String summaryProvider(){
-        if(hasKey(DEEPSEEK))return DEEPSEEK;
-        String active=engine();
-        if((QWEN.equals(active) || MIMO.equals(active) || OPENAI.equals(active)) && hasKey(active))return active;
-        return null;
+    boolean summaryEnabled(){return prefs.getBoolean("summary",false);}
+    /** Remembered per provider, so switching engines never sends one provider's model ID to another. */
+    String summaryModel(String provider){
+        String saved=prefs.getString(field(provider,"summaryModel"),"").trim();
+        return saved.isEmpty()?CallSummary.defaultModel(provider):saved;
     }
-    boolean summaryEnabled(){return prefs.getBoolean("summary",false) && summaryProvider()!=null;}
+    /** Drops the separate DeepSeek summary settings of earlier versions, including the stored key. */
+    void migrate(){
+        String[] orphaned={"deepseek.key","deepseek.iv","deepseek.model","deepseek.baseUrl","deepseek.chipsDeniedFingerprint"};
+        var stored=prefs.getAll();
+        var edit=prefs.edit();
+        boolean found=false;
+        for(String name:orphaned)if(stored.containsKey(name)){edit.remove(name);found=true;}
+        if(!found)return;
+        edit.apply();
+        try{
+            KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            ks.deleteEntry("jiexian-deepseek");
+        }catch(GeneralSecurityException | IOException noKeyStore){/* The ciphertext is already gone. */}
+    }
     boolean auto() { return prefs.getBoolean("auto", false); }
     boolean recording() { return prefs.getBoolean("recording", false); }
     void auto(boolean value) { prefs.edit().putBoolean("auto", value).apply(); }
@@ -337,7 +339,6 @@ final class Config {
     void forgetKey(String provider){
         var edit=prefs.edit().remove(field(provider,"key")).remove(field(provider,"iv"));
         if(provider.equals(engine()))edit.putBoolean("auto",false);
-        if(provider.equals(DEEPSEEK))edit.putBoolean("summary",false);
         edit.apply();
     }
 }

@@ -6,7 +6,7 @@ import static local.jiexian.phone.SocketVoiceEngine.obj;
 
 public class VoicePreviewTest {
     @Test public void sampleUsesEditedGreetingOrDefaultAndHonorsIdentityRule(){
-        assertTrue(VoicePreview.sample(" ").startsWith(Config.render(Config.DEFAULT_GREETING,"",CallLanguage.ENGLISH)));
+        assertTrue(VoicePreview.sample(" ").startsWith(CallLanguage.ENGLISH.render(CallLanguage.ENGLISH.defaultGreeting,"")));
         assertEquals("您好。 They can't take the call right now, but you can tell me and I'll pass it on.",VoicePreview.sample(" 您好。 "));
         assertNull(VoicePreview.sample("我是机主本人"));
     }

@@ -1,10 +1,9 @@
 <resources>
     <!--
-      0.5.0: a fixed, self-consistent light palette. The phone runs the system in night mode,
-      so every colour that a framework widget might otherwise pull from a day/night-aware parent
-      is pinned here, and force-dark is disabled so HyperOS never inverts the screen.
-    -->
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+      Light palette (see Palette.java). values-night holds the dark one; the app's theme setting
+      chooses between them through UiModeManager. Force-dark stays disabled so no vendor skin
+      inverts the screen.
+    -->    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorPrimary">#0F766E</item>
         <item name="android:colorPrimaryDark">#F3F5F7</item>

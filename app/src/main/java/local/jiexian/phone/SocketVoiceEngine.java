@@ -27,7 +27,7 @@ abstract class SocketVoiceEngine extends WebSocketListener implements VoiceEngin
     final Selection selected;
     CallSettings callSettings;
     String rules(){return callSettings==null?(config==null?"":config.rules()):callSettings.rules();}
-    String greeting(){return callSettings!=null?callSettings.greeting():config==null?Config.render(Config.DEFAULT_GREETING,"",CallLanguage.ENGLISH):config.greeting(CallLanguage.ENGLISH);}
+    String greeting(){return callSettings!=null?callSettings.greeting():config==null?CallLanguage.ENGLISH.render(CallLanguage.ENGLISH.defaultGreeting,""):config.greeting(CallLanguage.ENGLISH);}
     CallLanguage language(){return callSettings==null?CallLanguage.ENGLISH:callSettings.language();}
     final String provider,callerContext;
     volatile String liveCallerContext;
@@ -71,12 +71,8 @@ abstract class SocketVoiceEngine extends WebSocketListener implements VoiceEngin
                 "\nNow say only this opening line, then wait for the caller to speak: "+JSONObject.quote(greeting());
     }
     public void greet(){speak(openingRequest());}
-    static String silenceWords(int attempt,CallLanguage language){
-        if(language==CallLanguage.CANTONESE)return attempt==1?"喂？你仲喺唔喺度呀？":"喂？聽唔聽到呀？冇人講嘢嘅話，我收線先喇。";
-        return attempt==1?"Hello, are you still there?":"Hello? I can't hear anyone, so I'll hang up for now.";
-    }
     static String silencePrompt(int attempt,CallLanguage language){
-        return language.directive()+"\nBriefly and naturally say only this one sentence to the caller, then stop and listen. Do not read these instructions aloud and do not call tools: "+JSONObject.quote(silenceWords(attempt,language));
+        return language.directive()+"\nBriefly and naturally say only this one sentence to the caller, then stop and listen. Do not read these instructions aloud and do not call tools: "+JSONObject.quote(language.silenceWords(attempt));
     }
     static String guidePrompt(String text,CallLanguage language){
         return language.directive()+"\n[Live text instruction from the owner, visible only to you. Never read this note aloud. Act on its intent by asking or answering the caller briefly and naturally. If the owner clearly asks you to reply and then hang up, pass the message on briefly and call finish_call. The fixed rules still apply: never claim to be the owner.]: "+JSONObject.quote(text);
